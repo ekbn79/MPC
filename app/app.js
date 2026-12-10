@@ -1,7 +1,7 @@
 // MPS Wallet: mobile app prototype for Malawi Postal Services.
 // Mock data only; state is kept in localStorage on this device.
 {
-const KEY = "mps-wallet-app-v1";
+const KEY = "mps-wallet-app-v2";
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const mwk = (n) => "MWK " + Math.round(n).toLocaleString("en-US");
@@ -19,13 +19,20 @@ const EVENTS = [
   { id: "e6", name: "Community Football Final", place: "Mzuzu stadium", date: "Sun 10 Jan, 14:00", price: 1500, icon: "⚽", color: "#15803d", cat: "Sport", going: 1290 },
 ];
 
-const HOLDINGS = [
-  { id: "mwk", name: "Malawi Kwacha", sub: "Postal Wallet", icon: "💳", chg: 0 },
-  { id: "sav", name: "Savings", sub: "Partner Bank A · 9% p.a.", icon: "🏦", chg: 0.7 },
-  { id: "bond", name: "Treasury note", sub: "Partner Asset Manager C", icon: "📈", chg: 1.9 },
-  { id: "unit", name: "Money market fund", sub: "Partner Asset Manager C", icon: "💹", chg: 1.2 },
-  { id: "pen", name: "Micro-pension", sub: "Partner Pension Fund D", icon: "🧓", chg: 0.9 },
-  { id: "pts", name: "Post points", sub: "1 point = MWK 1", icon: "⭐", chg: 0 },
+const PROVIDERS = [
+  { id: "airtel", name: "Airtel Money", icon: "🔴", kind: "Mobile money" },
+  { id: "mpamba", name: "TNM Mpamba", icon: "🟢", kind: "Mobile money" },
+  { id: "bank", name: "Bank account", icon: "🏦", kind: "Bank via Natswitch", banks: ["National Bank of Malawi", "Standard Bank", "FDH Bank", "NBS Bank", "First Capital Bank", "Ecobank", "CDH Investment Bank", "Centenary Bank"] },
+];
+const SEED_CONTACTS = [
+  { name: "Mphatso Banda", email: "mphatso@banda.mw", addr: "LIL-4471-K", district: "Lilongwe" },
+  { name: "Thokozani Phiri", email: "thokozani@phiri.mw", addr: "BLA-2290-C", district: "Blantyre" },
+  { name: "Grace Chirwa", email: "grace@chirwa.mw", addr: "MZI-7031-R", district: "Mzimba" },
+  { name: "Mulanje Tea Coop", email: "sales@shop-mulanje.post.mw", addr: "MUL-0001-T", district: "Mulanje" },
+];
+const ADDRESS_USERS = [
+  ["🪪", "National Registration Bureau"], ["🧾", "Malawi Revenue Authority"], ["⚡", "ESCOM"], ["💧", "Water board"],
+  ["🔴", "Airtel Money"], ["🟢", "TNM Mpamba"], ["🏦", "My bank"], ["🗳️", "Electoral Commission"], ["🏥", "District health office"],
 ];
 
 function seedMail(p) {
@@ -39,19 +46,23 @@ function seedMail(p) {
 }
 
 function fresh() {
-  return { p: null, bal: 0, hold: { sav: 45000, bond: 120000, unit: 38000, pen: 22000, pts: 1850 }, tx: [], mail: [], sent: [], cart: [], orders: [], tickets: [], reqs: [], hide: false, tab: "home", shopD: "All", svcQ: "", evCat: "All", mailF: "Inbox" };
+  return { p: null, wallets: [], def: null, contacts: SEED_CONTACTS.slice(), addrUsers: ADDRESS_USERS.map((a) => a[1]), deliveries: [], tx: [], mail: [], sent: [], cart: [], orders: [], tickets: [], reqs: [], hide: false, tab: "home", shopD: "All", svcQ: "", evCat: "All", mailF: "Inbox" };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { S = fresh(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
-function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600); }
-function addTx(desc, amt, icon = "💳") { S.bal += amt; S.tx.unshift({ d: localDate(), desc, amt, icon, ref: ref("TX") }); }
+function toast(m) { if (toast.next && m !== toast.next) { m = m + " · " + toast.next; } toast.next = null; const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2600); }
+const defW = () => S.wallets.find((w) => w.id === S.def) || S.wallets[0];
+const wName = (w) => w.bank || w.name;
+function addTx(desc, amt, icon = "💳", w = defW()) { if (w) w.bal += amt; S.tx.unshift({ d: localDate(), desc, amt, icon, ref: ref("TX"), via: w ? wName(w) : "" }); }
+// MPC never holds the money: every payment is pulled from the user's linked mobile money or bank wallet.
 function pay(amt, desc, icon) {
-  if (S.bal < amt) { toast("Not enough balance. Tap Receive or Top up."); return false; }
-  addTx(desc, -amt, icon); S.hold.pts += Math.floor(amt / 100); return true;
+  const w = defW();
+  if (!w) { toast("Link a mobile money or bank wallet first."); openSheet("link"); return false; }
+  if (w.bal < amt) { toast(`Not enough in ${wName(w)}. Choose another linked wallet.`); return false; }
+  addTx(desc, -amt, icon, w); toast.next = "Paid with " + wName(w); return true;
 }
-const total = () => S.bal + S.hold.sav + S.hold.bond + S.hold.unit + S.hold.pen + S.hold.pts;
 const unread = () => S.mail.filter((m) => m.unread).length;
 
 // ---------- Onboarding ----------
@@ -61,12 +72,13 @@ function onboarding() {
   <form class="onb" id="onb">
     <div class="logo">📮</div>
     <h1 style="font-size:26px;margin:0">MPS Wallet</h1>
-    <p class="muted">One app for your money, your post, your district market and every public service. Sign up with your national ID.</p>
+    <p class="muted">Your digital postal address. One verified address, email and mailbox in place of a P.O. Box, linked to your mobile money and to every public service. Sign up with your national ID.</p>
     <label>First name<input name="first" required value="Chikondi" autocomplete="given-name"></label>
     <label>Surname<input name="surname" required value="Mwale" autocomplete="family-name"></label>
     <label>Mobile number<input name="phone" required value="+265 99 123 4567" inputmode="tel"></label>
     <label>National ID number<input name="nid" required value="MW-7H2K9QXP"></label>
     <label>Home district<select name="district">${DISTRICTS.map((d) => `<option ${d === "Mulanje" ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+    <label>Link a money wallet<select name="prov"><option value="airtel">Airtel Money</option><option value="mpamba">TNM Mpamba</option><option value="none">Skip for now</option></select></label>
     <div class="emailprev" id="ep"></div>
     <p class="small muted" style="margin:12px 0">By continuing you consent to a (demo) ID check with the National Registration Bureau.</p>
     <button class="btn grad" id="onbBtn">Verify ID and create wallet</button>
@@ -81,15 +93,15 @@ function onboarding() {
       const first = fd.get("first").trim(), surname = fd.get("surname").trim(), district = fd.get("district");
       S.p = { first, surname, phone: fd.get("phone"), nid: fd.get("nid"), district, email: `${slug(first)}@${slug(surname)}.mw`, pobox: `P.O. Box ${100 + rnd(8900)}, ${district}`, addr: `${district.slice(0, 3).toUpperCase()}-${1000 + rnd(8999)}-${String.fromCharCode(65 + rnd(26))}` };
       S.mail = seedMail(S.p);
-      addTx("Welcome bonus (demo)", 75000, "🎁");
-      addTx("Social cash transfer", 15000, "🤝");
-      save(); $("#tabs").style.display = ""; go("home"); toast("Wallet created. Your email is " + S.p.email);
+      if (fd.get("prov") !== "none") { const pv = PROVIDERS.find((x) => x.id === fd.get("prov")); S.wallets.push({ id: pv.id, name: pv.name, icon: pv.icon, num: S.p.phone, bal: 85000 + rnd(60000) }); S.def = pv.id; }
+      S.deliveries = [{ id: "MW482100731", what: "Parcel from Mulanje Tea Coop", status: "Ready at " + district + " post office", icon: "📦" }, { id: "RR120944581MW", what: "Letter from NRB (ID card)", status: "In transit to " + district, icon: "✉️" }];
+      save(); $("#tabs").style.display = ""; go("home"); toast("Your address is ready: " + S.p.email);
     }, 1100);
   });
 }
 
 // ---------- Tabs ----------
-const TABS = [["home", "💳", "Wallet"], ["mail", "✉️", "Mail"], ["shop", "🛍️", "Shop"], ["services", "🏛️", "Services"], ["events", "🎟️", "Events"]];
+const TABS = [["home", "📮", "Home"], ["mail", "✉️", "Mail"], ["shop", "🛍️", "Shop"], ["services", "🏛️", "Services"], ["events", "🎟️", "Events"]];
 function tabs() {
   $("#tabs").innerHTML = TABS.map(([id, ic, l]) => `<button data-tab="${id}" class="${S.tab === id ? "on" : ""}"><span class="ti">${ic}</span>${l}${id === "mail" && unread() ? `<span class="dotn">${unread()}</span>` : ""}</button>`).join("");
 }
@@ -98,35 +110,39 @@ function go(t) { S.tab = t; save(); render(); $("#screen").scrollTop = 0; }
 const V = {};
 
 V.home = () => {
-  const p = S.p, hide = S.hide, t = total();
-  const pts = [40, 44, 43, 50, 55, 53, 61, 66, 64, 72, 78, 84];
-  const max = Math.max(...pts), min = Math.min(...pts);
-  const path = pts.map((v, i) => `${i ? "L" : "M"}${(i / (pts.length - 1)) * 300},${50 - ((v - min) / (max - min)) * 44}`).join(" ");
+  const p = S.p, hide = S.hide, w = defW();
+  const recent = S.mail.slice(0, 3);
   return `
   <div class="top">
-    <div class="who"><div class="avatar">${esc(p.first[0] + p.surname[0])}</div><div><b>Hi, ${esc(p.first)}</b><small class="mono">${esc(p.email)}</small></div></div>
+    <div class="who"><div class="avatar">${esc(p.first[0] + p.surname[0])}</div><div><b>Hi, ${esc(p.first)}</b><small>Digital postal address</small></div></div>
     <button class="iconbtn" data-open="profile" aria-label="Profile">⚙️</button>
   </div>
   <div class="hero">
-    <div class="lbl">Total balance <button data-act="hide">${hide ? "Show" : "Hide"}</button></div>
-    <div class="bal">${hide ? "MWK ••••••" : mwk(t)}</div>
-    <span class="chg">▲ 3.4% this month</span>
-    <svg viewBox="0 0 300 54" preserveAspectRatio="none" aria-hidden="true"><path d="${path} L300,54 L0,54 Z" fill="rgba(255,255,255,.15)"/><path d="${path}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
-    <div class="addr"><span>📍 ${esc(p.addr)}</span><span>📮 ${esc(p.pobox)}</span></div>
+    <div class="lbl">My address · replaces a P.O. Box</div>
+    <div class="bal mono" style="font-size:24px">${esc(p.email)}</div>
+    <div class="addrgrid">
+      <div><span>Address code</span><b class="mono">${esc(p.addr)}</b></div>
+      <div><span>District</span><b>${esc(p.district)}</b></div>
+      <div><span>Delivery point</span><b>${esc(p.district)} post office</b></div>
+      <div><span>Verified</span><b>NRB national ID ✓</b></div>
+    </div>
+    <div class="addr"><span>Share it like a phone number</span><button class="sharebtn" data-open="share">Share ▦</button></div>
   </div>
   <div class="actions">
-    ${[["send", "↗", "Send"], ["receive", "↙", "Receive"], ["pay", "⚡", "Pay bills"], ["cashout", "🏤", "Cash out"], ["scan", "▦", "Scan"]].map(([a, i, l]) => `<button class="act" data-open="${a}"><span>${i}</span>${l}</button>`).join("")}
+    ${[["compose", "✏️", "Write"], ["share", "▦", "Share"], ["send", "↗", "Send money"], ["pay", "⚡", "Pay bills"], ["contacts", "👥", "Contacts"]].map(([a, i, l]) => `<button class="act" data-open="${a}"><span>${i}</span>${l}</button>`).join("")}
   </div>
-  <h2>Pay bills <button data-open="pay">See all</button></h2>
-  <div class="util">${UTILITIES.slice(0, 8).map((u) => `<button data-util="${u.id}"><span>${u.icon}</span>${u.short}</button>`).join("")}</div>
-  <h2>My assets</h2>
+  <h2>Recent mail <button data-tab="mail">Open mailbox</button></h2>
+  <div class="list">${recent.map((m) => `<button class="item ${m.unread ? "unread" : ""}" data-mail="${m.id}"><div class="ic">${m.reg ? "🔏" : m.tag === "Parcel" ? "📦" : "✉️"}</div><div class="tx"><b>${esc(m.from)}</b><small>${esc(m.subject)}</small></div><div class="amt small muted">${m.date}</div></button>`).join("")}</div>
+  <h2>Deliveries to my address</h2>
+  <div class="list">${S.deliveries.map((x) => `<div class="item"><div class="ic">${x.icon}</div><div class="tx"><b>${esc(x.what)}</b><small>${esc(x.status)} · <span class="mono">${x.id}</span></small></div></div>`).join("") || `<div class="item"><div class="tx muted">Nothing on the way</div></div>`}</div>
+  <h2>Linked money wallets <button data-open="link">+ Link</button></h2>
   <div class="list">
-    ${HOLDINGS.map((h) => { const v = h.id === "mwk" ? S.bal : S.hold[h.id]; return `<button class="item" data-open="asset:${h.id}"><div class="ic">${h.icon}</div><div class="tx"><b>${h.name}</b><small>${h.sub}</small></div><div class="amt">${hide ? "••••" : (h.id === "pts" ? v.toLocaleString() + " pts" : mwk(v))}<small class="${h.chg ? "up" : "muted"}">${h.chg ? "▲ " + h.chg + "%" : "-"}</small></div></button>`; }).join("")}
+    ${S.wallets.map((x) => `<button class="item" data-open="wallet:${x.id}"><div class="ic">${x.icon}</div><div class="tx"><b>${esc(wName(x))}</b><small>${esc(x.num)}${x.id === (w && w.id) ? " · default for payments" : ""}</small></div><div class="amt">${hide ? "••••" : mwk(x.bal)}<small class="muted">balance via link</small></div></button>`).join("") || `<button class="item" data-open="link"><div class="ic">＋</div><div class="tx"><b>Link Airtel Money, TNM Mpamba or a bank</b><small>MPC never holds your money</small></div></button>`}
   </div>
-  <h2>Activity</h2>
-  <div class="list">${S.tx.slice(0, 8).map(txRow).join("") || `<div class="item"><div class="tx muted">No activity yet</div></div>`}</div>`;
+  <p class="small muted">The app does not store money. Bills, shop orders, services and tickets are paid from the linked wallet you choose. <button class="linkbtn" data-act="hide">${hide ? "Show" : "Hide"} balances</button></p>
+  ${S.tx.length ? `<h2>Payments</h2><div class="list">${S.tx.slice(0, 6).map(txRow).join("")}</div>` : ""}`;
 };
-const txRow = (t) => `<div class="item"><div class="ic">${t.icon}</div><div class="tx"><b>${esc(t.desc)}</b><small>${t.d} · ${t.ref}</small></div><div class="amt ${t.amt < 0 ? "" : "up"}">${t.amt < 0 ? "−" : "+"}${mwk(Math.abs(t.amt))}</div></div>`;
+const txRow = (t) => `<div class="item"><div class="ic">${t.icon}</div><div class="tx"><b>${esc(t.desc)}</b><small>${t.d}${t.via ? " · " + esc(t.via) : ""} · ${t.ref}</small></div><div class="amt ${t.amt < 0 ? "" : "up"}">${t.amt < 0 ? "−" : "+"}${mwk(Math.abs(t.amt))}</div></div>`;
 
 V.mail = () => {
   const F = ["Inbox", "Registered", "Parcels", "Sent"];
@@ -141,7 +157,7 @@ V.mail = () => {
   <h2>Your postal identity</h2>
   <div class="list">
     <div class="item"><div class="ic">📧</div><div class="tx"><b class="mono">${esc(S.p.email)}</b><small>Family domain ${esc(S.p.email.split("@")[1])} · verified with your national ID</small></div></div>
-    <div class="item"><div class="ic">📮</div><div class="tx"><b>${esc(S.p.pobox)}</b><small>Virtual box: letters scanned to this mailbox</small></div></div>
+    <div class="item"><div class="ic">📮</div><div class="tx"><b>Replaces ${esc(S.p.pobox)}</b><small>Paper letters to your old box are scanned into this mailbox</small></div></div>
     <div class="item"><div class="ic">📍</div><div class="tx"><b>${esc(S.p.addr)}</b><small>Digital address for deliveries</small></div></div>
   </div>
   <p class="small muted">Registered digital mail from agencies, banks and courts comes with proof of delivery, like a signed-for letter.</p>`;
@@ -199,20 +215,28 @@ function qrSvg(text) {
 }
 
 const SH = {};
-SH.send = () => `<h3>Send money</h3><p class="small muted">To any MPS wallet, mobile money or bank account through Natswitch. Fee 1%, min MWK 50.</p>
-  <form id="f-send"><label>To (phone, email or account)<input name="to" required value="mphatso@banda.mw"></label><label>Amount (MWK)<input name="amt" type="number" min="100" required value="5000" inputmode="numeric"></label><label>Note<input name="note" value="Thanks!"></label><br><button class="btn grad">Send</button></form>`;
-SH.receive = () => `<h3>Receive</h3><p class="small muted">Show this code, or share your email address or phone number.</p><div class="qr">${qrSvg(S.p.email)}</div>
-  <div class="kv"><span class="muted">Email</span><b class="mono">${esc(S.p.email)}</b></div><div class="kv"><span class="muted">Phone</span><b>${esc(S.p.phone)}</b></div>
-  <form id="f-topup"><label>Top up (demo)<select name="src"><option>Salary / employer</option><option>Bank account (Natswitch)</option><option>Airtel Money</option><option>TNM Mpamba</option><option>Cash at a post office</option><option>Remittance from abroad</option></select></label><label>Amount (MWK)<input name="amt" type="number" min="100" value="50000" inputmode="numeric"></label><br><button class="btn">Add money</button></form>`;
-SH.cashout = () => `<h3>Cash out at a post office</h3><p class="small muted">Get a one-time code and collect cash at any of 180 post offices or 154 agencies.</p>
-  <form id="f-cash"><label>Amount (MWK)<input name="amt" type="number" min="500" value="10000" inputmode="numeric"></label><label>Post office<select name="po">${DISTRICTS.map((d) => `<option ${d === S.p.district ? "selected" : ""}>${d}</option>`).join("")}</select></label><br><button class="btn grad">Get cash-out code</button></form>`;
+SH.send = () => !S.wallets.length ? SH.link() : `<h3>Send money</h3><p class="small muted">Send to anyone's phone or name@surname.mw address. The money moves between mobile money and bank wallets through Natswitch; MPC only finds the person.</p>
+  <form id="f-send"><label>From<select name="w">${S.wallets.map((w) => `<option value="${w.id}" ${w.id === S.def ? "selected" : ""}>${esc(wName(w))} · ${mwk(w.bal)}</option>`).join("")}</select></label>
+  <label>To (phone or email address)<input name="to" required value="mphatso@banda.mw"></label><label>Amount (MWK)<input name="amt" type="number" min="100" required value="5000" inputmode="numeric"></label><label>Note<input name="note" value="Thanks!"></label><br><button class="btn grad">Send</button></form>`;
+SH.share = () => `<h3>Share my address</h3><p class="small muted">Anyone can scan this to send you mail, parcels or money, or to fill in a form. It replaces a P.O. Box number.</p><div class="qr">${qrSvg(S.p.email + "|" + S.p.addr)}</div>
+  <div class="kv"><span class="muted">Email address</span><b class="mono">${esc(S.p.email)}</b></div><div class="kv"><span class="muted">Address code</span><b class="mono">${esc(S.p.addr)}</b></div><div class="kv"><span class="muted">Delivery point</span><b>${esc(S.p.district)} post office</b></div>
+  <br><button class="btn ghost" data-act="copy">Copy address</button>`;
+SH.contacts = () => `<h3>Address book</h3><form id="f-find"><label>Find someone's address<input name="q" placeholder="First name and surname, e.g. Grace Chirwa" required></label><button class="btn ghost">Look up</button></form><div id="found"></div><br>
+  <div class="list">${S.contacts.map((c) => `<div class="item"><div class="ic">👤</div><div class="tx"><b>${esc(c.name)}</b><small class="mono">${esc(c.email)} · ${esc(c.addr)}</small></div><button class="btn sm ghost" data-mailto="${esc(c.email)}">Write</button></div>`).join("")}</div>`;
+SH.link = () => `<h3>Link a money wallet</h3><p class="small muted">Payments in the app come from a wallet you already have. You approve each link with a PIN prompt from your provider (simulated here).</p>
+  <form id="f-link"><label>Provider<select name="prov">${PROVIDERS.map((p) => `<option value="${p.id}">${p.icon} ${p.name}</option>`).join("")}</select></label>
+  <label>Bank (for bank accounts)<select name="bank">${PROVIDERS[2].banks.map((b) => `<option>${b}</option>`).join("")}</select></label>
+  <label>Phone or account number<input name="num" required value="${esc(S.p.phone)}"></label><br><button class="btn grad">Link wallet</button></form>`;
 SH.scan = () => `<h3>Scan to pay</h3><p class="small muted">Point your camera at a merchant's MPS QR code. In this prototype, pick a sample merchant.</p>
   <div class="list">${[["🥭", "Mzuzu Fresh Market stall 14", 3500], ["⛽", "Puma filling station, Area 47", 20000], ["💊", "Pharmacy, Limbe", 6200], ["🚌", "Minibus fare, Lilongwe to Dedza", 4000]].map(([i, n, a]) => `<button class="item" data-scanpay="${a}|${esc(n)}"><div class="ic">${i}</div><div class="tx"><b>${n}</b><small>Phone-based acceptance, no card machine</small></div><div class="amt">${mwk(a)}</div></button>`).join("")}</div>`;
 SH.pay = () => `<h3>Pay bills</h3><div class="list">${UTILITIES.map((u) => `<button class="item" data-util="${u.id}"><div class="ic">${u.icon}</div><div class="tx"><b>${u.name}</b><small>${u.field}</small></div><span class="muted">›</span></button>`).join("")}</div>`;
 SH.util = (id) => { const u = UTILITIES.find((x) => x.id === id); return `<h3>${u.icon} ${u.name}</h3>
   <form id="f-util" data-id="${u.id}"><label>${u.field}<input name="acct" required value="${esc(u.sample)}"></label><label>Amount (MWK)<input name="amt" type="number" min="100" value="${u.id === "wifi" ? 600 : u.id.startsWith("escom") ? 10000 : 5000}" inputmode="numeric"></label><br><button class="btn grad">Pay</button></form>`; };
 SH.profile = () => `<h3>Profile</h3>
-  ${[["Name", S.p.first + " " + S.p.surname], ["Email", S.p.email], ["Phone", S.p.phone], ["National ID", S.p.nid + " · NRB verified"], ["Digital address", S.p.addr], ["Post box", S.p.pobox], ["KYC tier", "Tier 2 (RBM limits)"]].map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b style="text-align:right">${esc(v)}</b></div>`).join("")}
+  ${[["Name", S.p.first + " " + S.p.surname], ["Email", S.p.email], ["Phone", S.p.phone], ["National ID", S.p.nid + " · NRB verified"], ["Address code", S.p.addr], ["Delivery point", S.p.district + " post office"], ["Replaces", S.p.pobox]].map(([k, v]) => `<div class="kv"><span class="muted">${k}</span><b style="text-align:right">${esc(v)}</b></div>`).join("")}
+  <h3 style="margin-top:18px">Who uses my address</h3><p class="small muted">When you move, change your address once and everyone below is updated.</p>
+  <div class="list">${ADDRESS_USERS.map(([i, n]) => `<div class="item"><div class="ic">${i}</div><div class="tx"><b>${n}</b><small>${S.addrUsers.includes(n) ? "Has your current address" : "Not shared"}</small></div><span class="pill ${S.addrUsers.includes(n) ? "ok" : ""}">${S.addrUsers.includes(n) ? "Linked" : "Off"}</span></div>`).join("")}</div>
+  <form id="f-move"><label>I've moved to<select name="d">${DISTRICTS.map((d) => `<option ${d === S.p.district ? "selected" : ""}>${d}</option>`).join("")}</select></label><button class="btn grad">Update my address everywhere</button></form>
   <br><button class="btn ghost" data-act="reset">Reset demo and sign out</button>`;
 SH.cart = () => {
   if (!S.cart.length) return `<h3>Cart</h3><p class="muted">Your cart is empty.</p>`;
@@ -224,11 +248,10 @@ SH.cart = () => {
 };
 
 function openSheet(k) {
-  if (k.startsWith("asset:")) {
-    const h = HOLDINGS.find((x) => x.id === k.slice(6)); const v = h.id === "mwk" ? S.bal : S.hold[h.id];
-    return sheet(`<h3>${h.icon} ${h.name}</h3><p class="small muted">${h.sub}</p><div class="big-amt">${h.id === "pts" ? v.toLocaleString() + " pts" : mwk(v)}</div>
-      ${h.id === "mwk" || h.id === "pts" ? `<p class="small muted">${h.id === "pts" ? "Earn 1 point per MWK 100 spent. Redeem for parcel fees and Wi-Fi." : "Held in a trust account at a partner bank."}</p>` :
-      `<div class="grid2"><button class="btn grad" data-move="${h.id}|in">Add MWK 5,000</button><button class="btn ghost" data-move="${h.id}|out">Withdraw MWK 5,000</button></div><p class="small muted">The partner holds the product; MPC earns a distribution fee.</p>`}`);
+  if (k.startsWith("wallet:")) {
+    const w = S.wallets.find((x) => x.id === k.slice(7));
+    return sheet(`<h3>${w.icon} ${esc(wName(w))}</h3><p class="small muted">${esc(w.num)} · linked with your consent</p><div class="big-amt">${mwk(w.bal)}</div><p class="small muted">Balance read from ${esc(wName(w))}. Cash in and out at any post office, which acts as an agent.</p>
+      ${w.id === S.def ? `<span class="pill ok">Default for payments</span><br><br>` : `<button class="btn grad" data-setdef="${w.id}">Use for payments</button><br><br>`}<button class="btn ghost" data-unlink="${w.id}">Unlink</button>`);
   }
   if (k.startsWith("util:")) return sheet(SH.util(k.slice(5)));
   sheet(SH[k]());
@@ -284,7 +307,7 @@ document.addEventListener("click", (e) => {
   }
   if (d.apply) {
     const [cat, name] = d.apply.split("|"); const c = NATIONAL_SERVICES.find((x) => x.cat === cat); const fee = c.items.find(([n]) => n === name)[1];
-    if (name.startsWith("Social cash")) { addTx("Social cash transfer", 15000, "🤝"); save(); close(); render(); return toast("MWK 15,000 paid into your wallet."); }
+    if (name.startsWith("Social cash")) { addTx("Social cash transfer", 15000, "🤝"); save(); close(); render(); return toast("MWK 15,000 paid into your linked wallet."); }
     if (fee && !pay(fee, name, c.icon)) return;
     const r = ref("GOV"); S.reqs.unshift({ ref: r, name, d: localDate(), status: "Submitted" });
     S.mail.unshift({ id: "m" + Date.now(), from: c.agency.split(";")[0], fromAddr: "noreply@services.gov.mw", subject: `Received: ${name} (${r})`, body: `Dear ${S.p.first},\n\nWe have received your application "${name}". Reference ${r}.\n\nYou will get updates in this mailbox. Any document will be posted to ${S.p.district} post office.\n\n(demo message)`, date: "Now", reg: true, unread: true, tag: "Registered" });
@@ -296,20 +319,32 @@ document.addEventListener("click", (e) => {
       <form id="f-ev" data-id="${ev.id}"><label>Tickets<select name="q">${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`).join("")}</select></label><br><button class="btn grad">${ev.price ? "Pay from wallet" : "Confirm RSVP"}</button></form>`);
   }
   if (d.ticket) { const t = S.tickets.find((x) => x.code === d.ticket); return sheet(`<h3>🎟️ ${esc(t.name)}</h3><p class="small muted">${t.date} · ${t.qty} ticket(s)</p><div class="qr">${qrSvg(t.code)}</div><div class="token">${t.code}</div>`); }
-  if (d.move) {
-    const [id, dir] = d.move.split("|");
-    if (dir === "in") { if (!pay(5000, "Moved to " + HOLDINGS.find((h) => h.id === id).name, "📈")) return; S.hold[id] += 5000; }
-    else { if (S.hold[id] < 5000) return toast("Not enough in this product."); S.hold[id] -= 5000; addTx("Withdrawn from " + HOLDINGS.find((h) => h.id === id).name, 5000, "↙"); }
-    save(); close(); render(); return toast("Done.");
-  }
+  if (d.setdef) { S.def = d.setdef; save(); close(); render(); return toast("Payments will now come from " + wName(defW())); }
+  if (d.unlink) { S.wallets = S.wallets.filter((w) => w.id !== d.unlink); if (S.def === d.unlink) S.def = S.wallets[0] ? S.wallets[0].id : null; save(); close(); render(); return toast("Wallet unlinked"); }
+  if (d.mailto) { openSheet("compose"); const t = $("#f-mail [name=to]"); if (t) t.value = d.mailto; return; }
+  if (d.act === "copy") { try { navigator.clipboard.writeText(S.p.email + " · " + S.p.addr); toast("Address copied"); } catch { toast(S.p.email); } return; }
+  if (d.addc) { const [n, e2] = d.addc.split("|"); S.contacts.unshift({ name: n, email: e2, addr: "shared on request", district: "" }); save(); return openSheet("contacts"); }
   if (d.scanpay) { const [a, n] = d.scanpay.split("|"); if (pay(+a, n, "▦")) { save(); close(); render(); toast("Paid " + mwk(+a)); } }
 });
 
 document.addEventListener("submit", (e) => {
   e.preventDefault(); const f = e.target, fd = new FormData(f);
-  if (f.id === "f-send") { const a = +fd.get("amt"), fee = Math.max(50, Math.round(a * 0.01)); if (pay(a + fee, "Sent to " + fd.get("to"), "↗")) { save(); close(); render(); toast("Sent " + mwk(a)); } }
-  if (f.id === "f-topup") { addTx("From " + fd.get("src"), +fd.get("amt"), "↙"); save(); close(); render(); toast("Money added"); }
-  if (f.id === "f-cash") { const a = +fd.get("amt"); if (pay(a + Math.max(50, Math.round(a * 0.01)), "Cash-out at " + fd.get("po") + " post office", "🏤")) { save(); render(); sheet(`<h3>Cash-out code</h3><p class="small muted">Show this at ${esc(fd.get("po"))} post office with your ID. Valid 24 hours.</p><div class="token">${100000 + rnd(899999)}</div><div class="big-amt">${mwk(a)}</div>`); } }
+  if (f.id === "f-send") { const a = +fd.get("amt"); const prev = S.def; S.def = fd.get("w"); const ok = pay(a, "Sent to " + fd.get("to"), "↗"); S.def = prev; if (ok) { save(); close(); render(); toast("Sent " + mwk(a)); } }
+  if (f.id === "f-link") {
+    const pv = PROVIDERS.find((x) => x.id === fd.get("prov")); const id = pv.id === "bank" ? "bank-" + slug(fd.get("bank")) : pv.id;
+    if (S.wallets.find((w) => w.id === id)) return toast("Already linked");
+    S.wallets.push({ id, name: pv.name, icon: pv.icon, num: fd.get("num"), bal: 50000 + rnd(250000), bank: pv.id === "bank" ? fd.get("bank") : null });
+    if (!S.def) S.def = id; save(); close(); render(); return toast(wName(S.wallets[S.wallets.length - 1]) + " linked");
+  }
+  if (f.id === "f-find") {
+    const q = fd.get("q").trim().split(/\s+/); const email = q.length > 1 ? `${slug(q[0])}@${slug(q[q.length - 1])}.mw` : null;
+    $("#found").innerHTML = email ? `<div class="list" style="margin-top:10px"><div class="item"><div class="ic">🔎</div><div class="tx"><b>${esc(fd.get("q"))}</b><small class="mono">${esc(email)}</small></div><button class="btn sm grad" data-addc="${esc(fd.get("q"))}|${esc(email)}">Save</button></div></div><p class="small muted">Only people who chose to be listed are shown. Their address code stays private until they share it.</p>` : `<p class="small muted">Type a first name and a surname.</p>`;
+  }
+  if (f.id === "f-move") {
+    const dn = fd.get("d"); S.p.district = dn; S.p.addr = `${dn.slice(0, 3).toUpperCase()}-${1000 + rnd(8999)}-${String.fromCharCode(65 + rnd(26))}`;
+    S.mail.unshift({ id: "m" + Date.now(), from: "Malawi Postal Services", fromAddr: "address@post.mw", subject: "Your address has been updated", body: `Your new address code is ${S.p.addr} (${dn}).\n\nWe told ${S.addrUsers.length} organisations: ${S.addrUsers.join(", ")}.\n\nYour email ${S.p.email} stays the same.`, date: "Now", reg: true, unread: true, tag: "Registered" });
+    save(); close(); render(); return toast("Address updated with " + S.addrUsers.length + " organisations");
+  }
   if (f.id === "f-util") {
     const u = UTILITIES.find((x) => x.id === f.dataset.id), a = +fd.get("amt");
     if (!pay(a, u.name + " · " + fd.get("acct"), u.icon)) return; save(); render();

@@ -23,7 +23,7 @@ Static files only (HTML, CSS, JS). GitHub Pages serves the `main` branch root.
 
 ## MPS Wallet mobile app
 
-`app/` is the mobile wallet (dark, crypto-wallet style): name@surname.mw email and mailbox with registered digital mail, district marketplace with escrow, events and tickets, utility bills (ESCOM tokens, water boards, airtime, TV) and every national public service. It is installable as a web app from the live site at `/app/`.
+`app/` is the mobile app (dark, crypto-wallet style). It is a digital postal address that replaces a P.O. Box: a name@surname.mw email, an address code and a mailbox with registered digital mail. It holds no money; payments come from linked Airtel Money, TNM Mpamba or bank wallets. It also has district marketplace with escrow, events and tickets, utility bills (ESCOM tokens, water boards, airtime, TV) and every national public service. It is installable as a web app from the live site at `/app/`.
 
 ## Android APK
 
