@@ -1,0 +1,22 @@
+# Malawi Postal Services Digital Hub: clickable prototype
+
+A front-end prototype of the digital hub described in the Malawi Postal Services Digital Hub Plan (v3). It runs entirely in the browser with mock data; nothing connects to a real ID, payment or parcel system.
+
+## What you can click through
+
+- **Postal Wallet**: open a wallet with a (mock) NRB ID check, add money, send, pay bills, cash out, and open partner products (savings, insurance, bonds, unit trusts, micro-pensions).
+- **District marketplaces**: one shop per district for all 28 districts, cart and checkout, escrow, and the 8-step order-to-cash workflow.
+- **Parcels**: track and trace, price quotes by zone and weight, label creation.
+- **Gov Services**: assisted applications (ID, passport, licences, business registration, certificates, council fees, exams, social cash) paid from the wallet, with document delivery by post.
+- **MPC Connect**: community broadband hubs on ESCOM / OFC fibre, village networks, Wi-Fi vouchers and learning-room bookings.
+- **Admin dashboard**: KPIs, revenue by business unit, wallet growth, escrow queue, the district scorecard against 2031 targets, and partner integration status.
+
+Demo state is saved in the browser (localStorage). Use "Reset all demo data" on the Admin page to start again.
+
+## Run locally
+
+Open `index.html` in a browser, or serve the folder: `python3 -m http.server 8000`.
+
+## Deploy
+
+Static files only (HTML, CSS, JS). GitHub Pages serves the `main` branch root.

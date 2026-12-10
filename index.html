@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Malawi Postal Services Digital Hub · Prototype</title>
+  <meta name="description" content="Clickable prototype of the Malawi Postal Services digital hub: Postal Wallet, district marketplaces, parcels, government services, community broadband and admin dashboard. Mock data only.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📮</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="proto-banner">Prototype for discussion · all data is mock · no real payments, IDs or parcels</div>
+  <header>
+    <a class="brand" href="#/">
+      <span class="logo">📮</span>
+      <span><b>Malawi Postal Services</b><small>Digital Hub</small></span>
+    </a>
+    <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
+    <nav>
+      <a href="#/home">Home</a>
+      <a href="#/wallet">Postal Wallet</a>
+      <a href="#/market">Marketplaces</a>
+      <a href="#/parcels">Parcels</a>
+      <a href="#/gov">Gov Services</a>
+      <a href="#/connect">Connect</a>
+      <a href="#/admin">Admin</a>
+    </nav>
+    <a class="wallet-chip" href="#/wallet">💳 <span id="walletChip">No wallet</span></a>
+  </header>
+  <main id="app"></main>
+  <footer>
+    Malawi Postal Services Digital Hub · clickable prototype built from the Digital Hub Plan (v3). Partners named are placeholders until agreements are signed.
+  </footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
