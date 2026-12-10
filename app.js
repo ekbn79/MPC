@@ -79,9 +79,10 @@ views.home = () => `
   </section>
 
   <h2 class="section-title">The five business units</h2>
-  <div class="grid cards5">
+  <div class="grid cards3">
     ${[
       ["📡", "MPC Connect", "Community broadband hubs at post offices; village networks owned locally.", "#/connect"],
+      ["🎓", "MPS Learn", "Online learning centres: register, take courses and earn certificates on the web or in the app.", "#/learn"],
       ["🏛️", "Gov Services", "One-stop counters for ID, passports, licences, tax and social cash.", "#/gov"],
       ["💳", "Financial Services", "Postal Wallet plus partners' savings, insurance, bonds and pensions.", "#/wallet"],
       ["📦", "Logistics and E-commerce", "District marketplaces, escrow, courier and track and trace.", "#/market"],
@@ -388,6 +389,70 @@ views.connect = () => {
 `;
 };
 
+
+// ----- Learn -----
+views.learn = (param) => {
+  if (param) return learnCourse(decodeURIComponent(param));
+  const L = LEARN.learner, st = LEARN.stats();
+  return `
+  <div class="row between"><h1>Online learning centres</h1>${L ? `<span class="badge ok">Learner ${L.id}</span>` : ""}</div>
+  <p class="lead">Learn online here or in the MPS Wallet app, or sit at a post-office learning centre with Wi-Fi, devices and a trainer. Your account and progress are the same on the web and in the app.</p>
+  <div class="grid four kpis">
+    ${kpi("Learning centres", LEARN_CENTRES.length, "in district post offices")}
+    ${kpi("Courses", LEARN_COURSES.length, "most are free")}
+    ${kpi("My courses", st.enrolled, L ? "enrolled" : "register to start")}
+    ${kpi("My certificates", st.certs, "verified by MPS")}
+  </div>
+  ${L ? "" : `<form class="card" id="learnReg">
+    <h3>Register as a learner</h3>
+    <div class="grid three tight">
+      <label>Full name<input name="name" required value="${S.wallet ? esc(S.wallet.name) : "Chikondi Mwale"}"></label>
+      <label>Email or digital address<input name="email" required value="chikondi@mwale.mw"></label>
+      <label>Phone<input name="phone" required value="+265 99 123 4567"></label>
+      <label>National ID<input name="nid" required value="MW-7H2K9QXP"></label>
+      <label>Home centre<select name="centre">${LEARN_CENTRES.map((c) => `<option>${c.district}</option>`).join("")}</select></label>
+      <label>I am a<select name="type"><option>Student</option><option>Teacher</option><option>Farmer</option><option>Small business owner</option><option>Job seeker</option><option>TEVET trainee</option><option>University (ODeL) learner</option></select></label>
+    </div>
+    <button class="btn primary">Register</button>
+  </form>`}
+  <h2 class="section-title">Courses</h2>
+  <div class="grid services">
+    ${LEARN_COURSES.map((c) => { const p = LEARN.progress(c.id), e = LEARN.enrolled(c.id); return `<a class="card service" href="#/learn/${c.id}">
+      <div class="icon">${c.icon}</div><h3>${c.title}</h3>
+      <div class="small muted">${c.partner}</div>
+      <p>${c.level} · ${c.hours} hours · ${c.lessons.length} lessons + quiz</p>
+      <div class="bar"><i style="width:${p}%"></i></div>
+      <div class="row between" style="margin-top:8px"><b>${c.fee ? fmt(c.fee) : "Free"}</b><span class="small ${e && e.cert ? "pos" : "muted"}">${e ? (e.cert ? "Certificate earned" : p + "% done") : "Not started"}</span></div>
+    </a>`; }).join("")}
+  </div>
+  <h2 class="section-title">Book a seat at a learning centre</h2>
+  <form class="card" id="bookSeat"><div class="grid four tight">
+    <label>Centre<select name="c">${LEARN_CENTRES.map((c) => `<option ${L && L.centre === c.district ? "selected" : ""}>${c.district}</option>`).join("")}</select></label>
+    <label>Date<input type="date" name="d" value="${today()}"></label>
+    <label>Session<select name="s"><option>08:00 to 10:00</option><option>10:00 to 12:00</option><option>13:00 to 15:00</option><option>15:00 to 17:00</option></select></label>
+    <label>Purpose<select name="p"><option>Online course</option><option>Online exam</option><option>Job applications</option><option>Assisted government service</option></select></label>
+  </div><button class="btn primary">Book seat (MWK 500)</button>
+  ${LEARN.bookings.length ? `<div class="small" style="margin-top:10px">${LEARN.bookings.slice(0, 5).map((b) => `✔ ${b.c}, ${b.d}, ${b.s} · ${b.p}`).join("<br>")}</div>` : ""}</form>
+  <h2 class="section-title">Learning centres</h2>
+  <div class="table-wrap"><table><thead><tr><th>Centre</th><th>Status</th><th class="r">Devices</th><th>Power</th><th>Hours</th></tr></thead><tbody>
+    ${LEARN_CENTRES.map((c) => `<tr><td>${c.name}</td><td><span class="badge ${c.status === "Live" ? "ok" : ""}">${c.status}</span></td><td class="r">${c.seats}</td><td>${c.power}</td><td>${c.hours}</td></tr>`).join("")}
+  </tbody></table></div>`;
+};
+
+function learnCourse(id) {
+  const c = LEARN.course(id); if (!c) return `<p>Course not found. <a href="#/learn">All courses</a></p>`;
+  const e = LEARN.enrolled(id), L = LEARN.learner;
+  return `<a href="#/learn" class="small">← All courses</a>
+  <div class="row between"><h1>${c.icon} ${c.title}</h1><span class="badge">${c.level} · ${c.hours} h</span></div>
+  <p class="muted">${c.partner} · ${c.fee ? fmt(c.fee) : "Free"}</p>
+  ${!L ? `<div class="card warn">Register as a learner first. <a href="#/learn">Register</a></div>` : !e ? `<button class="btn primary" data-enrol="${c.id}">${c.fee ? "Pay " + fmt(c.fee) + " and enrol" : "Enrol for free"}</button>` : `
+  <div class="bar" style="margin:8px 0 16px"><i style="width:${LEARN.progress(id)}%"></i></div>
+  ${c.lessons.map(([t, body], i) => `<div class="card" style="margin-bottom:12px"><div class="row between"><h3>Lesson ${i + 1}: ${t}</h3>${e.done.includes(i) ? `<span class="badge ok">Done</span>` : `<button class="btn small" data-lesson="${c.id}|${i}">Mark as done</button>`}</div><p>${esc(body)}</p></div>`).join("")}
+  <form class="card" id="quiz" data-id="${c.id}"><h3>Quiz</h3>${c.quiz.map(([q, opts], i) => `<fieldset style="border:0;padding:0;margin:10px 0"><b>${i + 1}. ${q}</b>${opts.map((o, j) => `<label class="check"><input type="radio" name="q${i}" value="${j}" required> ${o}</label>`).join("")}</fieldset>`).join("")}
+    <button class="btn primary">Submit answers</button>${e.score !== null ? `<p>Last score: <b>${e.score}%</b>${e.done.length < c.lessons.length ? " · finish all lessons to earn the certificate" : ""}</p>` : ""}</form>
+  ${e.cert ? `<div class="card" style="margin-top:12px;border:2px solid var(--gold)"><h3>🎓 Certificate of completion</h3><p><b>${esc(L.name)}</b> completed <b>${c.title}</b> with ${e.score}%.</p><p class="small muted">Certificate ${e.cert} · verifiable by employers at any post office or with the learner's address.</p></div>` : ""}`}`;
+}
+
 function kpi(label, value, sub) {
   return `<div class="card kpi"><span class="muted small">${label}</span><b>${value}</b><span class="small muted">${sub}</span></div>`;
 }
@@ -562,6 +627,16 @@ function bind(route) {
     if (!pay(500, "Learning room seat, " + $("#bHub").value)) return;
     S.bookings.unshift({ hub: $("#bHub").value, date: $("#bDate").value, slot: $("#bSlot").value }); save(); toast("Seat booked."); render();
   });
+
+  f("#learnReg", (fd) => { LEARN.register(Object.fromEntries(fd)); toast("Registered. Welcome to MPS Learn."); render(); });
+  app.querySelectorAll("[data-enrol]").forEach((b) => b.addEventListener("click", () => {
+    const c = LEARN.course(b.dataset.enrol);
+    if (c.fee) { if (!needWallet("pay the course fee")) return; if (!pay(c.fee, "Course fee: " + c.title)) return; save(); }
+    LEARN.enrol(c.id); toast("Enrolled in " + c.title); render();
+  }));
+  app.querySelectorAll("[data-lesson]").forEach((b) => b.addEventListener("click", () => { const [id, i] = b.dataset.lesson.split("|"); LEARN.complete(id, +i); render(); }));
+  f("#quiz", (fd, el) => { const c = LEARN.course(el.dataset.id); const e = LEARN.submitQuiz(c.id, c.quiz.map((_, i) => fd.get("q" + i))); toast(e.cert ? "Passed! Certificate issued." : "Score " + e.score + "%. You need 67% and all lessons done."); render(); });
+  f("#bookSeat", (fd) => { if (!needWallet("pay for a seat")) return; if (!pay(500, "Learning centre seat, " + fd.get("c"))) return; save(); LEARN.book(Object.fromEntries(fd)); toast("Seat booked."); render(); });
   c("#resetAll", () => { localStorage.removeItem(STORE_KEY); S = defaultState(); toast("Demo data reset."); render(); });
 }
 

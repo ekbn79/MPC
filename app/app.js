@@ -101,11 +101,11 @@ function onboarding() {
 }
 
 // ---------- Tabs ----------
-const TABS = [["home", "📮", "Home"], ["mail", "✉️", "Mail"], ["shop", "🛍️", "Shop"], ["services", "🏛️", "Services"], ["events", "🎟️", "Events"]];
+const TABS = [["home", "📮", "Home"], ["mail", "✉️", "Mail"], ["shop", "🛍️", "Shop"], ["learn", "🎓", "Learn"], ["services", "🏛️", "Services"]];
 function tabs() {
   $("#tabs").innerHTML = TABS.map(([id, ic, l]) => `<button data-tab="${id}" class="${S.tab === id ? "on" : ""}"><span class="ti">${ic}</span>${l}${id === "mail" && unread() ? `<span class="dotn">${unread()}</span>` : ""}</button>`).join("");
 }
-function go(t) { S.tab = t; save(); render(); $("#screen").scrollTop = 0; }
+function go(t) { if (t !== S.tab) S.course = null; S.tab = t; save(); render(); $("#screen").scrollTop = 0; }
 
 const V = {};
 
@@ -129,7 +129,7 @@ V.home = () => {
     <div class="addr"><span>Share it like a phone number</span><button class="sharebtn" data-open="share">Share ▦</button></div>
   </div>
   <div class="actions">
-    ${[["compose", "✏️", "Write"], ["share", "▦", "Share"], ["send", "↗", "Send money"], ["pay", "⚡", "Pay bills"], ["contacts", "👥", "Contacts"]].map(([a, i, l]) => `<button class="act" data-open="${a}"><span>${i}</span>${l}</button>`).join("")}
+    ${[["compose", "✏️", "Write"], ["share", "▦", "Share"], ["send", "↗", "Send money"], ["pay", "⚡", "Pay bills"], ["events", "🎟️", "Events"]].map(([a, i, l]) => `<button class="act" data-open="${a}"><span>${i}</span>${l}</button>`).join("")}
   </div>
   <h2>Recent mail <button data-tab="mail">Open mailbox</button></h2>
   <div class="list">${recent.map((m) => `<button class="item ${m.unread ? "unread" : ""}" data-mail="${m.id}"><div class="ic">${m.reg ? "🔏" : m.tag === "Parcel" ? "📦" : "✉️"}</div><div class="tx"><b>${esc(m.from)}</b><small>${esc(m.subject)}</small></div><div class="amt small muted">${m.date}</div></button>`).join("")}</div>
@@ -150,7 +150,7 @@ V.mail = () => {
   if (S.mailF === "Registered") list = S.mail.filter((m) => m.reg);
   if (S.mailF === "Parcels") list = S.mail.filter((m) => m.tag === "Parcel");
   return `
-  <div class="top"><div><h1 style="margin:0">Mail</h1><div class="small mono muted">${esc(S.p.email)}</div></div><button class="iconbtn" data-open="compose" aria-label="Compose">✏️</button></div>
+  <div class="top"><div><h1 style="margin:0">Mail</h1><div class="small mono muted">${esc(S.p.email)}</div></div><div style="display:flex;gap:8px"><button class="iconbtn" data-open="contacts" aria-label="Contacts">👥</button><button class="iconbtn" data-open="compose" aria-label="Compose">✏️</button></div></div>
   <div class="chips">${F.map((f) => `<button class="chip ${S.mailF === f ? "on" : ""}" data-mailf="${f}">${f}</button>`).join("")}</div>
   ${S.mailF === "Sent" ? `<div class="list">${S.sent.map((m) => `<div class="item"><div class="ic">📤</div><div class="tx"><b>${esc(m.to)}</b><small>${esc(m.subject)}</small></div><div class="amt small muted">${m.date}</div></div>`).join("") || `<div class="item"><div class="tx muted">Nothing sent yet</div></div>`}</div>` :
   `<div class="list">${list.map((m) => `<button class="item ${m.unread ? "unread" : ""}" data-mail="${m.id}"><div class="ic">${m.reg ? "🔏" : m.tag === "Parcel" ? "📦" : "✉️"}</div><div class="tx"><b>${esc(m.from)}</b><small>${esc(m.subject)}</small></div><div class="amt small muted">${m.date}${m.reg ? `<small><span class="pill reg">Registered</span></small>` : ""}</div></button>`).join("")}</div>`}
@@ -187,6 +187,31 @@ V.services = () => {
   ${S.reqs.length ? `<h2>My applications</h2><div class="list">${S.reqs.map((r) => `<div class="item"><div class="ic">📄</div><div class="tx"><b>${esc(r.name)}</b><small>${r.ref} · ${r.d}</small></div><span class="pill">${r.status}</span></div>`).join("")}</div>` : ""}`;
 };
 
+V.learn = () => {
+  const L = LEARN.learner;
+  if (S.course) return learnCourse(S.course);
+  return `
+  <h1>MPS Learn</h1>
+  <p class="small muted" style="margin-top:-6px">Learn here, on the web, or at a post-office learning centre. One account, same progress everywhere.</p>
+  ${L ? `<div class="hero" style="padding:14px"><div class="lbl">Learner ${esc(L.id)} · ${esc(L.centre)} centre</div><div class="bal" style="font-size:22px">${LEARN.stats().enrolled} courses · ${LEARN.stats().certs} certificates</div></div>` :
+  `<div class="list"><div class="item" style="flex-wrap:wrap"><div class="ic">🎓</div><div class="tx"><b>Register as a learner</b><small>Uses your verified ID and ${esc(S.p.email)}</small></div><button class="btn sm grad" data-act="lreg">Register</button></div></div>`}
+  <h2>Courses</h2>
+  <div class="list">${LEARN_COURSES.map((c) => { const e = LEARN.enrolled(c.id), p = LEARN.progress(c.id); return `<button class="item" data-course="${c.id}"><div class="ic">${c.icon}</div><div class="tx"><b>${c.title}</b><small>${c.level} · ${c.hours} h · ${c.fee ? mwk(c.fee) : "Free"}</small></div><div class="amt small">${e ? (e.cert ? '<span class="pill ok">🎓 Done</span>' : `<span class="pill">${p}%</span>`) : '<span class="muted">›</span>'}</div></button>`; }).join("")}</div>
+  <h2>Learning centres <button data-open="seat">Book a seat</button></h2>
+  <div class="list">${LEARN_CENTRES.slice(0, 6).map((c) => `<div class="item"><div class="ic">🏫</div><div class="tx"><b>${c.name}</b><small>${c.seats} devices · ${c.hours}</small></div><span class="pill ${c.status === "Live" ? "ok" : ""}">${c.status}</span></div>`).join("")}</div>
+  <p class="small muted">${LEARN_CENTRES.length} centres in all. ${LEARN.bookings.length ? "Your next seat: " + esc(LEARN.bookings[0].c) + ", " + LEARN.bookings[0].d + ", " + LEARN.bookings[0].s : ""}</p>`;
+};
+function learnCourse(id) {
+  const c = LEARN.course(id), e = LEARN.enrolled(id), L = LEARN.learner;
+  return `<button class="chip" data-course="">← Courses</button>
+  <h1 style="margin-top:12px">${c.icon} ${c.title}</h1><p class="small muted" style="margin-top:-6px">${c.partner} · ${c.level} · ${c.hours} h · ${c.fee ? mwk(c.fee) : "Free"}</p>
+  ${!L ? `<button class="btn grad" data-act="lreg">Register to start</button>` : !e ? `<button class="btn grad" data-lenrol="${c.id}">${c.fee ? "Pay " + mwk(c.fee) + " and enrol" : "Enrol for free"}</button>` : `
+  <div class="bar"><i style="width:${LEARN.progress(id)}%"></i></div>
+  ${c.lessons.map(([t, body], i) => `<div class="event"><div class="body"><b>${i + 1}. ${t}</b><p class="small" style="color:var(--ink)">${esc(body)}</p>${e.done.includes(i) ? '<span class="pill ok">✓ Done</span>' : `<button class="btn sm ghost" data-ldone="${c.id}|${i}">Mark as done</button>`}</div></div>`).join("")}
+  <form id="f-quiz" data-id="${c.id}" class="event"><div class="body"><b>Quiz</b>${c.quiz.map(([q, opts], i) => `<p class="small" style="color:var(--ink);margin:12px 0 6px">${i + 1}. ${q}</p>${opts.map((o, j) => `<label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:6px 0"><input type="radio" name="q${i}" value="${j}" required style="width:auto"> ${o}</label>`).join("")}`).join("")}
+  <br><button class="btn grad">Submit answers</button>${e.score !== null ? `<p class="small muted">Last score ${e.score}%</p>` : ""}</div></form>
+  ${e.cert ? `<div class="hero"><div class="lbl">🎓 Certificate of completion</div><div class="bal" style="font-size:20px">${esc(L.name)}</div><div class="small">${c.title} · ${e.score}%</div><div class="addr"><span class="mono">${e.cert}</span></div></div>` : ""}`}`;
+}
 V.events = () => {
   const cats = ["All", ...new Set(EVENTS.map((e) => e.cat))];
   const list = EVENTS.filter((e) => S.evCat === "All" || e.cat === S.evCat);
@@ -271,10 +296,11 @@ document.addEventListener("click", (e) => {
   const d = b.dataset;
   if ("close" in d) return close();
   if (d.tab) return go(d.tab);
+  if (d.open === "events") return go("events");
   if (d.open) return openSheet(d.open);
   if (d.util) return openSheet("util:" + d.util);
   if (d.act === "hide") { S.hide = !S.hide; save(); return render(); }
-  if (d.act === "reset") { localStorage.removeItem(KEY); S = fresh(); close(); return render(); }
+  if (d.act === "reset") { localStorage.removeItem(KEY); LEARN.reset(); S = fresh(); close(); return render(); }
   if (d.mailf) { S.mailF = d.mailf; save(); return render(); }
   if (d.shopd) { S.shopD = d.shopd; save(); return render(); }
   if (d.evcat) { S.evCat = d.evcat; save(); return render(); }
@@ -324,6 +350,10 @@ document.addEventListener("click", (e) => {
   if (d.mailto) { openSheet("compose"); const t = $("#f-mail [name=to]"); if (t) t.value = d.mailto; return; }
   if (d.act === "copy") { try { navigator.clipboard.writeText(S.p.email + " · " + S.p.addr); toast("Address copied"); } catch { toast(S.p.email); } return; }
   if (d.addc) { const [n, e2] = d.addc.split("|"); S.contacts.unshift({ name: n, email: e2, addr: "shared on request", district: "" }); save(); return openSheet("contacts"); }
+  if (d.course !== undefined) { S.course = d.course || null; save(); render(); $("#screen").scrollTop = 0; return; }
+  if (d.act === "lreg") { LEARN.register({ name: S.p.first + " " + S.p.surname, email: S.p.email, phone: S.p.phone, nid: S.p.nid, centre: S.p.district, type: "Learner" }); render(); return toast("Registered. Your learner ID works on the web too."); }
+  if (d.lenrol) { const c = LEARN.course(d.lenrol); if (c.fee && !pay(c.fee, "Course fee: " + c.title, "🎓")) return; LEARN.enrol(c.id); save(); render(); return toast("Enrolled in " + c.title); }
+  if (d.ldone) { const [id, i] = d.ldone.split("|"); LEARN.complete(id, +i); return render(); }
   if (d.scanpay) { const [a, n] = d.scanpay.split("|"); if (pay(+a, n, "▦")) { save(); close(); render(); toast("Paid " + mwk(+a)); } }
 });
 
@@ -352,6 +382,8 @@ document.addEventListener("submit", (e) => {
     sheet(`<h3>${u.icon} Payment successful</h3><div class="big-amt">${mwk(a)}</div><div class="kv"><span class="muted">${u.field}</span><b>${esc(fd.get("acct"))}</b></div><div class="kv"><span class="muted">Receipt</span><b class="mono">${ref("RC")}</b></div>${tok ? `<p class="small muted">${u.token ? "Enter this token on your meter" : "Wi-Fi voucher"}:</p><div class="token">${tok}</div>` : ""}<p class="small muted">A copy of the receipt is in your mailbox.</p>`);
     S.mail.unshift({ id: "m" + Date.now(), from: u.name, fromAddr: "receipts@post.mw", subject: `Receipt: ${mwk(a)} paid`, body: `Account ${fd.get("acct")}\nAmount ${mwk(a)}${tok ? "\nToken/voucher: " + tok : ""}`, date: "Now", unread: true, tag: "Receipt" }); save(); tabs();
   }
+  if (f.id === "f-quiz") { const c = LEARN.course(f.dataset.id); const e2 = LEARN.submitQuiz(c.id, c.quiz.map((_, i) => fd.get("q" + i))); render(); return toast(e2.cert ? "Passed! Certificate issued." : "Score " + e2.score + "%. Finish all lessons and score 67% to pass."); }
+  if (f.id === "f-seat") { if (!pay(500, "Learning centre seat, " + fd.get("c"), "🏫")) return; LEARN.book(Object.fromEntries(fd)); save(); close(); render(); return toast("Seat booked"); }
   if (f.id === "f-ev") {
     const ev = EVENTS.find((x) => x.id === f.dataset.id), q = +fd.get("q");
     if (ev.price && !pay(ev.price * q, `${q} × ${ev.name}`, "🎟️")) return;
@@ -364,6 +396,9 @@ document.addEventListener("submit", (e) => {
   }
 });
 
+SH.seat = () => `<h3>Book a learning centre seat</h3><form id="f-seat"><label>Centre<select name="c">${LEARN_CENTRES.map((c) => `<option ${c.district === S.p.district ? "selected" : ""}>${c.district}</option>`).join("")}</select></label>
+  <label>Date<input type="date" name="d" value="${localDate()}"></label><label>Session<select name="s"><option>08:00 to 10:00</option><option>10:00 to 12:00</option><option>13:00 to 15:00</option><option>15:00 to 17:00</option></select></label>
+  <label>Purpose<select name="p"><option>Online course</option><option>Online exam</option><option>Job applications</option></select></label><br><button class="btn grad">Book seat (MWK 500)</button></form>`;
 SH.compose = () => `<h3>New message</h3><form id="f-mail"><label>From</label><div class="mono small">${esc(S.p.email)}</div>
   <label>To<input name="to" required value="info@mra.gov.mw"></label><label>Subject<input name="subject" required value="Question about my TPIN"></label><label>Message<textarea name="body" rows="5">Hello,\n\n</textarea></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="reg" style="width:auto"> Send as registered mail with proof of delivery (MWK 500)</label><br><button class="btn grad">Send</button></form>`;

@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   push:
     branches: [main]
-    paths: ["app/**", "data.js", "services.js", "android/**", ".github/workflows/android-apk.yml"]
+    paths: ["app/**", "data.js", "services.js", "learning.js", "android/**", ".github/workflows/android-apk.yml"]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
       - name: Bundle the web app into the APK assets
         run: |
           mkdir -p android/app/src/main/assets/www
-          cp -r app data.js services.js android/app/src/main/assets/www/
+          cp -r app data.js services.js learning.js android/app/src/main/assets/www/
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug --no-daemon

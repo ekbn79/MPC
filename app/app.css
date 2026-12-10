@@ -114,3 +114,5 @@ h2 a, h2 button { font-size: 13px; font-weight: 500; background: none; border: 0
 .hero .addr { align-items: center; margin-top: 12px; }
 .linkbtn { background: none; border: 0; color: var(--cyan); padding: 0; font-size: 12.5px; }
 .hero .bal { white-space: normal; overflow-wrap: anywhere; }
+
+.bar { background: var(--bg2); border-radius: 6px; height: 8px; overflow: hidden; margin: 10px 0 14px; } .bar i { display: block; height: 100%; background: var(--grad); }
