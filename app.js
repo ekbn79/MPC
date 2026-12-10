@@ -67,6 +67,7 @@ views.home = () => `
         <a class="btn primary" href="#/wallet">Open a Postal Wallet</a>
         <a class="btn" href="#/market">Shop a district</a>
         <a class="btn ghost" href="#/admin">Admin dashboard</a>
+        <a class="btn ghost" href="app/">📱 Try the MPS Wallet app</a>
       </div>
     </div>
     <div class="hero-card">
@@ -334,6 +335,14 @@ views.gov = () => `
       <div class="row between"><b>${g.fee ? fmt(g.fee) : "Free"}</b><button class="btn small primary" data-gov="${g.id}">${g.id === "scash" ? "Collect" : "Apply"}</button></div>
     </div>`).join("")}
   </div>
+  <h2 class="section-title">National public services directory</h2>
+  <p class="muted">Every agency below is linked through the MPC API gateway and the Bomalathu e-services portal, at the counter and in the <a href="app/">MPS Wallet app</a>. Fees shown are placeholders.</p>
+  <div class="grid services">
+    ${NATIONAL_SERVICES.map((c) => `<div class="card service"><div class="icon">${c.icon}</div><h3>${c.cat}</h3><div class="small muted">${c.agency}</div>
+      <ul class="svc-list">${c.items.map(([n, fee]) => `<li><span>${n}</span><b>${fee ? fmt(fee) : "Free"}</b></li>`).join("")}</ul></div>`).join("")}
+  </div>
+  <h2 class="section-title">Utility payments</h2>
+  <div class="row">${UTILITIES.map((u) => `<span class="chip">${u.icon} ${u.name}</span>`).join("")}</div>
   <h2 class="section-title">My applications</h2>
   ${S.govRequests.length ? `<div class="table-wrap"><table><thead><tr><th>Reference</th><th>Service</th><th>Date</th><th>Status</th><th>Delivery</th></tr></thead><tbody>
     ${S.govRequests.map((r) => `<tr><td class="mono">${r.ref}</td><td>${r.name}</td><td>${r.date}</td><td><span class="badge">${r.status}</span></td><td>${r.parcel ? `<a href="#/parcels/${r.parcel}">${r.parcel}</a>` : "-"}</td></tr>`).join("")}
@@ -437,6 +446,8 @@ views.admin = () => {
       ["Bomalathu e-services", "Assisted applications for agency services at counters", "Live (NRB, MRA)"],
       ["Partner banks and insurers", "Product opening via API gateway, distribution fees", "3 signed"],
       ["MACRA", "Community network licences, Universal Service Fund", "In discussion"],
+      ...NATIONAL_SERVICES.map((c) => [c.agency, c.items.length + " services: " + c.items.slice(0, 3).map((i) => i[0]).join(", ") + (c.items.length > 3 ? "…" : ""), "Linked (prototype)"]),
+      ["ESCOM, water boards, Airtel, TNM, TV", "Utility bill payments and prepaid tokens from the wallet", "Linked (prototype)"],
     ].map(([a, b, c]) => `<tr><td>${a}</td><td>${b}</td><td><span class="badge">${c}</span></td></tr>`).join("")}
   </tbody></table></div>
   <button class="btn ghost small" id="resetAll">Reset all demo data</button>

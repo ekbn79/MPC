@@ -1,0 +1,45 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "data.js", "services.js", "android/**", ".github/workflows/android-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Bundle the web app into the APK assets
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp -r app data.js services.js android/app/src/main/assets/www/
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk MPS-Wallet-prototype.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MPS-Wallet-prototype-apk
+          path: MPS-Wallet-prototype.apk
+      - name: Publish to the "apk-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest MPS-Wallet-prototype.apk \
+            --title "MPS Wallet APK (prototype, latest build)" \
+            --notes "Debug-signed Android build of the MPS Wallet prototype, built from commit ${GITHUB_SHA}. Mock data only. Install by allowing apps from unknown sources." \
+            --prerelease

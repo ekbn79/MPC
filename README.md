@@ -20,3 +20,11 @@ Open `index.html` in a browser, or serve the folder: `python3 -m http.server 800
 ## Deploy
 
 Static files only (HTML, CSS, JS). GitHub Pages serves the `main` branch root.
+
+## MPS Wallet mobile app
+
+`app/` is the mobile wallet (dark, crypto-wallet style): name@surname.mw email and mailbox with registered digital mail, district marketplace with escrow, events and tickets, utility bills (ESCOM tokens, water boards, airtime, TV) and every national public service. It is installable as a web app from the live site at `/app/`.
+
+## Android APK
+
+`android/` is a small WebView wrapper. The `Build Android APK` GitHub Actions workflow bundles `app/`, `data.js` and `services.js` into the APK and publishes a debug-signed `MPS-Wallet-prototype.apk` on the `apk-latest` release after every push. A Play Store release would need a proper signing key and store listing.

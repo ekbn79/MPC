@@ -137,3 +137,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .bar-row { grid-template-columns: 1fr 1fr 36px; }
   .hero h1 { font-size: 26px; }
 }
+
+.svc-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; }
+.svc-list li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.svc-list li:last-child { border: 0; } .svc-list b { white-space: nowrap; font-weight: 600; }
+nav a.appl { background: rgba(255,255,255,.95); color: var(--brand); }
