@@ -115,7 +115,7 @@ V.home = () => {
   return `
   <div class="top">
     <div class="who"><div class="avatar">${esc(p.first[0] + p.surname[0])}</div><div><b>Hi, ${esc(p.first)}</b><small>Digital postal address</small></div></div>
-    <button class="iconbtn" data-open="profile" aria-label="Profile">⚙️</button>
+    <div style="display:flex;gap:8px"><button class="iconbtn" data-open="help" aria-label="Help">💬</button><button class="iconbtn" data-open="profile" aria-label="Profile">⚙️</button></div>
   </div>
   <div class="hero">
     <div class="lbl">My address · replaces a P.O. Box</div>
@@ -171,8 +171,8 @@ V.shop = () => {
   <div class="top"><h1 style="margin:0">District market</h1><button class="iconbtn" data-open="cart" aria-label="Cart">🛒${n ? `<span class="pill" style="position:absolute;margin:-26px 0 0 26px;background:var(--brand);color:#fff">${n}</span>` : ""}</button></div>
   <p class="small muted" style="margin-top:-6px">28 district shops. Your money waits in escrow until you confirm delivery.</p>
   <div class="chips">${ds.map((d) => `<button class="chip ${S.shopD === d ? "on" : ""}" data-shopd="${d}">${d === "All" ? "All districts" : "Shop " + d}</button>`).join("")}</div>
-  <div class="grid2">${list.map((p) => `<div class="tile"><div class="pi">${p.img}</div><b>${esc(p.name)}</b><small>${p.district} · ${esc(p.seller)}</small><div class="row"><b>${mwk(p.price)}</b><button class="btn sm grad" data-add="${p.id}">Add</button></div></div>`).join("")}</div>
-  ${S.orders.length ? `<h2>My orders</h2><div class="list">${S.orders.map((o) => `<div class="item"><div class="ic">📦</div><div class="tx"><b>${o.id} · ${mwk(o.total)}</b><small>${o.status}</small></div>${o.status.startsWith("In escrow") ? `<button class="btn sm ghost" data-confirm="${o.id}">Confirm</button>` : `<span class="pill ok">Paid</span>`}</div>`).join("")}</div>` : ""}`;
+  <div class="grid2">${list.map((p) => `<div class="tile"><div class="pi">${p.img}</div><b>${esc(p.name)}</b><small>${p.district} · ${esc(p.seller)}</small><div class="row"><b>${mwk(p.price)}</b><button class="btn sm grad" data-add="${p.id}">Add</button></div><button class="linkbtn" data-share="${esc(p.name)}">↗ Share</button></div>`).join("")}</div>
+  ${S.orders.length ? `<h2>My orders</h2><div class="list">${S.orders.map((o) => `<button class="item" data-track="${o.id}"><div class="ic">📦</div><div class="tx"><b>${o.id} · ${mwk(o.total)}</b><small>${esc(o.status)}</small></div>${o.status.startsWith("Delivered") ? `<span class="pill ok">Done</span>` : `<span class="pill">Track ›</span>`}</button>`).join("")}</div>` : ""}`;
 };
 
 V.services = () => {
@@ -269,7 +269,8 @@ SH.cart = () => {
   const sub = rows.reduce((a, r) => a + r.p.price * r.q, 0), del = new Set(rows.map((r) => r.p.district)).size * 2500;
   return `<h3>Cart</h3><div class="list">${rows.map((r) => `<div class="item"><div class="ic">${r.p.img}</div><div class="tx"><b>${esc(r.p.name)}</b><small>${r.q} × ${mwk(r.p.price)}</small></div><button class="btn sm ghost" data-rm="${r.id}">✕</button></div>`).join("")}</div>
   <div class="kv"><span class="muted">Subtotal</span><b>${mwk(sub)}</b></div><div class="kv"><span class="muted">Delivery to ${esc(S.p.district)} post office</span><b>${mwk(del)}</b></div><div class="kv"><span>Held in escrow</span><b>${mwk(sub + del)}</b></div><br>
-  <button class="btn grad" data-act="checkout">Pay ${mwk(sub + del)}</button>`;
+  <label>Pay with<select id="payWith">${S.wallets.map((w) => `<option value="w:${w.id}" ${w.id === S.def ? "selected" : ""}>${w.icon} ${esc(wName(w))}</option>`).join("")}<option value="card">💳 Visa / Mastercard</option><option value="cod">🏤 Cash at the post office on collection</option></select></label><br>
+  <button class="btn grad" data-act="checkout">Place order · ${mwk(sub + del)}</button>`;
 };
 
 function openSheet(k) {
@@ -317,12 +318,23 @@ document.addEventListener("click", (e) => {
   if (d.act === "checkout") {
     const sub = S.cart.reduce((a, c) => a + PRODUCTS.find((x) => x.id === c.id).price * c.q, 0), del = new Set(S.cart.map((c) => PRODUCTS.find((x) => x.id === c.id).district)).size * 2500;
     const id = "ORD-" + (30500 + rnd(999));
-    if (!pay(sub + del, "Market order " + id + " (escrow)", "🛍️")) return;
-    S.orders.unshift({ id, total: sub + del, status: "In escrow · on the way to " + S.p.district + " post office" });
+    const pw = ($("#payWith") || {}).value || "w:" + S.def;
+    let method = "Cash on collection";
+    if (pw.startsWith("w:")) { const prev = S.def; S.def = pw.slice(2); method = wName(defW()); const ok = pay(sub + del, "Market order " + id + " (escrow)", "🛍️"); S.def = prev; if (!ok) return; }
+    else if (pw === "card") { method = "Visa / Mastercard"; S.tx.unshift({ d: localDate(), desc: "Market order " + id + " (escrow)", amt: -(sub + del), icon: "💳", ref: ref("TX"), via: method }); }
+    S.orders.unshift({ id, total: sub + del, method, step: pw === "cod" ? 1 : 2, status: pw === "cod" ? "Placed · pay cash when you collect at " + S.p.district + " post office" : "In escrow · on the way to " + S.p.district + " post office" });
+    if (typeof ECOM !== "undefined") ECOM.log("app", "Order placed", `${id} ${mwk(sub + del)} via ${method}`);
     S.mail.unshift({ id: "m" + Date.now(), from: "Malawi Postal Services", fromAddr: "shop@post.mw", subject: `Order ${id} confirmed`, body: `Your order is paid into escrow. We will email you when it reaches ${S.p.district} post office.`, date: "Now", unread: true, tag: "Shop" });
-    S.cart = []; save(); close(); render(); return toast("Paid. Money held in escrow.");
+    S.cart = []; save(); close(); render(); return toast(pw === "cod" ? "Order placed. Pay cash when you collect." : "Paid with " + method + ". Money held in escrow.");
   }
-  if (d.confirm) { const o = S.orders.find((x) => x.id === d.confirm); o.status = "Delivered · seller paid"; save(); render(); return toast("Delivery confirmed. Escrow released to the seller."); }
+  if (d.confirm) { const o = S.orders.find((x) => x.id === d.confirm); o.status = "Delivered · seller paid"; o.step = 8; save(); close(); render(); return toast("Delivery confirmed. Escrow released to the seller."); }
+  if (d.track) {
+    const o = S.orders.find((x) => x.id === d.track); const st = o.step || (o.status.startsWith("Delivered") ? 8 : 2);
+    return sheet(`<h3>📦 ${o.id}</h3><p class="small muted">${mwk(o.total)} · ${esc(o.method || "Linked wallet")}</p>
+      <div class="list">${ORDER_STEPS.map((s2, i) => `<div class="item"><div class="ic">${i < st ? "✅" : i === st ? "🟡" : "⚪"}</div><div class="tx"><small style="white-space:normal;color:${i <= st ? "var(--ink)" : "var(--muted)"}">${s2}</small></div></div>`).join("")}</div><br>
+      ${st < 8 ? `<button class="btn grad" data-confirm="${o.id}">I received it: confirm delivery</button><br><br><button class="btn ghost" data-open="help">Report a problem</button>` : `<span class="pill ok">Seller paid</span>`}`);
+  }
+  if (d.share) { const t = `${d.share} on Malawi Postal Services district shops`; if (navigator.share) { navigator.share({ title: d.share, text: t, url: location.href }).catch(() => {}); } else { sheet(`<h3>Share</h3><p class="small muted">${esc(t)}</p><div class="list"><a class="item" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener"><div class="ic">💬</div><div class="tx"><b>WhatsApp</b></div></a><a class="item" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent("https://ekbn79.github.io/MPC/#/market")}" target="_blank" rel="noopener"><div class="ic">📘</div><div class="tx"><b>Facebook</b></div></a></div>`); } return; }
   if (d.svc) {
     const [cat, name] = d.svc.split("|"); const c = NATIONAL_SERVICES.find((x) => x.cat === cat); const fee = c.items.find(([n]) => n === name)[1];
     return sheet(`<h3>${c.icon} ${esc(name)}</h3><p class="small muted">${esc(c.agency)}</p>
@@ -382,6 +394,13 @@ document.addEventListener("submit", (e) => {
     sheet(`<h3>${u.icon} Payment successful</h3><div class="big-amt">${mwk(a)}</div><div class="kv"><span class="muted">${u.field}</span><b>${esc(fd.get("acct"))}</b></div><div class="kv"><span class="muted">Receipt</span><b class="mono">${ref("RC")}</b></div>${tok ? `<p class="small muted">${u.token ? "Enter this token on your meter" : "Wi-Fi voucher"}:</p><div class="token">${tok}</div>` : ""}<p class="small muted">A copy of the receipt is in your mailbox.</p>`);
     S.mail.unshift({ id: "m" + Date.now(), from: u.name, fromAddr: "receipts@post.mw", subject: `Receipt: ${mwk(a)} paid`, body: `Account ${fd.get("acct")}\nAmount ${mwk(a)}${tok ? "\nToken/voucher: " + tok : ""}`, date: "Now", unread: true, tag: "Receipt" }); save(); tabs();
   }
+  if (f.id === "f-help") {
+    const q = fd.get("q").trim(); if (!q) return; const log = $("#hlog");
+    const add = (who, t) => { const el = document.createElement("div"); el.className = "small"; el.style.cssText = "padding:8px 10px;border-radius:12px;margin:4px 0;" + (who === "me" ? "background:var(--violet);align-self:flex-end;margin-left:30%" : "background:var(--bg2);margin-right:20%"); el.textContent = t; log.appendChild(el); log.scrollTop = log.scrollHeight; };
+    add("me", q); f.reset();
+    if (/help ?desk|agent|human|ticket|complain|problem/i.test(q)) { const t = ECOM.ticket(q, /urgent|fraud|stolen/i.test(q) ? "Critical" : "High", S.p.email); add("bot", `Ticket ${t.id} raised (${t.priority}). An agent will reply to ${S.p.email} within ${SLA[t.priority]} hour${SLA[t.priority] > 1 ? "s" : ""}.`); return; }
+    return add("bot", botAnswer(q));
+  }
   if (f.id === "f-quiz") { const c = LEARN.course(f.dataset.id); const e2 = LEARN.submitQuiz(c.id, c.quiz.map((_, i) => fd.get("q" + i))); render(); return toast(e2.cert ? "Passed! Certificate issued." : "Score " + e2.score + "%. Finish all lessons and score 67% to pass."); }
   if (f.id === "f-seat") { if (!pay(500, "Learning centre seat, " + fd.get("c"), "🏫")) return; LEARN.book(Object.fromEntries(fd)); save(); close(); render(); return toast("Seat booked"); }
   if (f.id === "f-ev") {
@@ -399,6 +418,8 @@ document.addEventListener("submit", (e) => {
 SH.seat = () => `<h3>Book a learning centre seat</h3><form id="f-seat"><label>Centre<select name="c">${LEARN_CENTRES.map((c) => `<option ${c.district === S.p.district ? "selected" : ""}>${c.district}</option>`).join("")}</select></label>
   <label>Date<input type="date" name="d" value="${localDate()}"></label><label>Session<select name="s"><option>08:00 to 10:00</option><option>10:00 to 12:00</option><option>13:00 to 15:00</option><option>15:00 to 17:00</option></select></label>
   <label>Purpose<select name="p"><option>Online course</option><option>Online exam</option><option>Job applications</option></select></label><br><button class="btn grad">Book seat (MWK 500)</button></form>`;
+SH.help = () => `<h3>💬 MPS Help</h3><div class="list" id="hlog" style="padding:10px;max-height:280px;overflow-y:auto"><div class="small">Hello ${esc(S.p.first)}! Ask about orders, tracking, payments, refunds, selling or tenders. Say "help desk" to reach a person.</div></div>
+  <form id="f-help" style="display:flex;gap:8px;margin-top:10px"><input name="q" placeholder="Type a question" autocomplete="off"><button class="btn sm grad">Send</button></form>`;
 SH.compose = () => `<h3>New message</h3><form id="f-mail"><label>From</label><div class="mono small">${esc(S.p.email)}</div>
   <label>To<input name="to" required value="info@mra.gov.mw"></label><label>Subject<input name="subject" required value="Question about my TPIN"></label><label>Message<textarea name="body" rows="5">Hello,\n\n</textarea></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="reg" style="width:auto"> Send as registered mail with proof of delivery (MWK 500)</label><br><button class="btn grad">Send</button></form>`;

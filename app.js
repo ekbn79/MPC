@@ -219,6 +219,7 @@ function productCard(p) {
     <h3>${p.name}</h3>
     <div class="small">${p.seller}</div>
     <div class="row between"><b>${fmt(p.price)}</b><button class="btn small primary" data-add="${p.id}">Add</button></div>
+    <div class="small share">${typeof shareLinks === "function" ? "Share: " + shareLinks(p.name) : ""}</div>
   </div>`;
 }
 
@@ -246,7 +247,8 @@ views.cart = () => {
         <div class="row between"><span>Delivery (MPC courier)</span><b>${fmt(del)}</b></div>
         <div class="row between total"><span>Total held in escrow</span><b>${fmt(sub + del)}</b></div>
         <label>Deliver to<select id="dest">${DISTRICTS.map((d) => `<option ${S.wallet && S.wallet.district === d ? "selected" : ""}>${d} post office</option>`).join("")}<option>My digital address (doorstep)</option></select></label>
-        <button class="btn primary wide" id="checkout">Pay from Postal Wallet</button>
+        <label>Pay with<select id="payMethod">${PAY_METHODS.map((m) => `<option value="${m.id}">${m.icon} ${m.name} · ${m.note}</option>`).join("")}</select></label>
+        <button class="btn primary wide" id="checkout">Place order and pay</button>
         <p class="small muted">Your money stays in escrow until you confirm delivery with a one-time code.</p>
       </div>
     </div>`;
@@ -569,13 +571,15 @@ function bind(route) {
   app.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => { S.cart = S.cart.filter((c) => c.id !== b.dataset.remove); save(); render(); }));
   c("#registerSeller", () => toast("Demo: seller registration happens at the post office with ID, photo and wallet."));
   c("#checkout", () => {
-    if (!needWallet("pay")) return;
+    const m = ECOM.payMethod($("#payMethod").value);
+    if (m.id === "wallet" && !needWallet("pay")) return;
     const sub = S.cart.reduce((a, c) => a + PRODUCTS.find((p) => p.id === c.id).price * c.qty, 0), del = deliveryFee(S.cart);
     const id = "ORD-" + Math.floor(30500 + Math.random() * 999);
-    if (!pay(sub + del, `Marketplace order ${id} (held in escrow)`)) return;
+    if (m.id === "wallet" && !pay(sub + del, `Marketplace order ${id} (held in escrow)`)) return;
     const first = PRODUCTS.find((p) => p.id === S.cart[0].id);
-    S.orders.unshift({ id, buyer: S.wallet.name + " (you)", items: S.cart, total: sub + del, delivery: del, step: 2, district: first.district, created: today(), parcel: null, dest: $("#dest").value });
-    S.cart = []; save(); toast("Paid. Money held in escrow."); location.hash = "#/orders";
+    S.orders.unshift({ id, buyer: (S.wallet ? S.wallet.name : "Web customer") + " (you)", items: S.cart, total: sub + del, delivery: del, step: m.id === "cod" ? 1 : 2, district: first.district, created: today(), parcel: null, dest: $("#dest").value, method: m.name });
+    ECOM.log("gateway", m.id === "cod" ? "Order placed, cash on collection" : "Payment authorised", `${id} ${fmt(sub + del)} via ${m.name}`);
+    S.cart = []; save(); toast(m.id === "cod" ? "Order placed. Pay cash when you collect." : m.id === "wallet" ? "Paid. Money held in escrow." : `Approved through ${m.name}. Money held in escrow.`); location.hash = "#/track/" + id;
   });
   app.querySelectorAll("[data-advance]").forEach((b) => b.addEventListener("click", () => {
     const o = S.orders.find((x) => x.id === b.dataset.advance); o.step++;
@@ -637,7 +641,8 @@ function bind(route) {
   app.querySelectorAll("[data-lesson]").forEach((b) => b.addEventListener("click", () => { const [id, i] = b.dataset.lesson.split("|"); LEARN.complete(id, +i); render(); }));
   f("#quiz", (fd, el) => { const c = LEARN.course(el.dataset.id); const e = LEARN.submitQuiz(c.id, c.quiz.map((_, i) => fd.get("q" + i))); toast(e.cert ? "Passed! Certificate issued." : "Score " + e.score + "%. You need 67% and all lessons done."); render(); });
   f("#bookSeat", (fd) => { if (!needWallet("pay for a seat")) return; if (!pay(500, "Learning centre seat, " + fd.get("c"))) return; save(); LEARN.book(Object.fromEntries(fd)); toast("Seat booked."); render(); });
-  c("#resetAll", () => { localStorage.removeItem(STORE_KEY); S = defaultState(); toast("Demo data reset."); render(); });
+  if (typeof extraBind === "function") extraBind(route, app);
+  c("#resetAll", () => { localStorage.removeItem(STORE_KEY); ECOM.reset(); S = defaultState(); toast("Demo data reset."); render(); });
 }
 
 window.addEventListener("hashchange", render);

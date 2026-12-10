@@ -28,3 +28,7 @@ Static files only (HTML, CSS, JS). GitHub Pages serves the `main` branch root.
 ## Android APK
 
 `android/` is a small WebView wrapper. The `Build Android APK` GitHub Actions workflow bundles `app/`, `data.js` and `services.js` into the APK and publishes a debug-signed `MPS-Wallet-prototype.apk` on the `apk-latest` release after every push. A Play Store release would need a proper signing key and store listing.
+
+## E-commerce portal additions (MPC E-Commerce Platform ToR, DFIC project)
+
+Added on top of the existing prototype (`ecommerce.js`, `web-ecom.js`): choice of payment gateways (Postal Wallet, Airtel Money, TNM Mpamba, Visa/Mastercard, Natswitch bank transfer, cash on collection); an order tracking dashboard linked to delivery (`#/track`); a seller portal (`#/seller`) with export-ready (AfCFTA) listings; MANEPS public tenders and bids (`#/tenders`); a USSD *221# simulator (`#/ussd`); WhatsApp and Facebook sharing; a help chatbot that escalates to a help desk with the ToR response times (1 h / 4 h / 8 h); an audit trail with CSV, JSON and print exports; and a security and roles summary on the Admin page. The detailed FR-001 to FR-350 catalogue (Annex 1) was not in the bidding document.
