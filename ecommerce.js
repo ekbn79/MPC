@@ -42,7 +42,7 @@ function botAnswer(text) {
 }
 
 const USSD_MENU = {
-  root: { text: "MPS *221#\n1. Shop a district\n2. Pay a bill\n3. Track order or parcel\n4. My address\n5. Help", opts: { 1: "shop", 2: "bill", 3: "track", 4: "addr", 5: "help" } },
+  root: { text: "MPS *221#\n1. E-commerce portal\n2. Pay a bill\n3. Track order or parcel\n4. My address\n5. Help", opts: { 1: "shop", 2: "bill", 3: "track", 4: "addr", 5: "help" } },
   shop: { text: "Choose district\n1. Mulanje (tea)\n2. Mzimba (groundnuts)\n3. Salima (fish)\n0. Back", opts: { 1: "item", 2: "item", 3: "item", 0: "root" } },
   item: { text: "1. Top product, MWK 4,500\n2. Second product, MWK 3,200\n0. Back", opts: { 1: "paywith", 2: "paywith", 0: "shop" } },
   paywith: { text: "Pay with\n1. Airtel Money\n2. TNM Mpamba\n3. Postal Wallet\n4. Cash at post office", opts: { 1: "done", 2: "done", 3: "done", 4: "done" } },

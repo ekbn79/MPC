@@ -171,7 +171,7 @@ V.shop = () => {
   const list = PRODUCTS.filter((p) => S.shopD === "All" || p.district === S.shopD);
   const n = S.cart.reduce((a, c) => a + c.q, 0);
   return `
-  <div class="top"><h1 style="margin:0">District market</h1><button class="iconbtn" data-open="cart" aria-label="Cart">🛒${n ? `<span class="pill" style="position:absolute;margin:-26px 0 0 26px;background:var(--brand);color:#fff">${n}</span>` : ""}</button></div>
+  <div class="top"><h1 style="margin:0">E-commerce portal</h1><button class="iconbtn" data-open="cart" aria-label="Cart">🛒${n ? `<span class="pill" style="position:absolute;margin:-26px 0 0 26px;background:var(--brand);color:#fff">${n}</span>` : ""}</button></div>
   <p class="small muted" style="margin-top:-6px">28 district shops. Your money waits in escrow until you confirm delivery.</p>
   ${typeof DEMAND !== "undefined" ? `<h2 style="margin-top:6px">🔥 Selling high <button data-tab="insights">Insights</button></h2><div class="chips">${DEMAND.high("Product").slice(0, 6).map((r) => `<button class="chip" data-add="${r.id}">${r.img} ${esc(r.name.split(",")[0])} <b class="up">+${Math.round(r.growth * 100)}%</b></button>`).join("")}</div>` : ""}
   <div class="chips">${ds.map((d) => `<button class="chip ${S.shopD === d ? "on" : ""}" data-shopd="${d}">${d === "All" ? "All districts" : "Shop " + d}</button>`).join("")}</div>

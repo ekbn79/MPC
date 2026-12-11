@@ -65,7 +65,7 @@ views.home = () => `
       <p class="lead">One wallet tied to your national ID, a marketplace for every district, government services at the counter, parcels tracked end to end, and community broadband hubs on the ESCOM fibre backbone.</p>
       <div class="row">
         <a class="btn primary" href="#/wallet">Open a Postal Wallet</a>
-        <a class="btn" href="#/market">Shop a district</a>
+        <a class="btn" href="#/market">E-commerce portal</a>
         <a class="btn ghost" href="#/admin">Admin dashboard</a>
         <a class="btn ghost" href="app/">📱 Try the MPS Wallet app</a>
       </div>
@@ -192,7 +192,7 @@ views.market = (param) => {
   const cartCount = S.cart.reduce((a, c) => a + c.qty, 0);
   return `
     <div class="row between">
-      <h1>Shop ${esc(d)}</h1>
+      <h1>E-commerce portal <span class="muted" style="font-weight:400">· ${esc(d)}</span></h1>
       <div class="row"><a class="btn" href="#/orders">My orders</a><a class="btn" href="#/cart">🛒 Cart (${cartCount})</a></div>
     </div>
     <p class="lead">One online shop for every district. Pay from your Postal Wallet; MPC holds the money in escrow until you confirm delivery.</p>
