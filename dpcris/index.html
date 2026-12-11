@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DPCRIS prototype · Malawi Postal Services response</title>
+  <meta name="description" content="Prototype of a Digital Postal and Courier Regulatory Information System (DPCRIS), prepared by Malawi Postal Services in response to MACRA call MACRA/ICT4D/DPCRIS/2026/12/01. Sample data only.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📡</text></svg>">
+  <link rel="stylesheet" href="../styles.css?v=3">
+  <link rel="stylesheet" href="portal.css?v=1">
+</head>
+<body class="dpc">
+  <div class="proto-banner">DPCRIS prototype · response by Malawi Postal Services to MACRA/ICT4D/DPCRIS/2026/12/01 · all operators except MPC and all data are samples</div>
+  <header>
+    <a class="brand" href="#/"><span class="logo">📡</span><span><b>DPCRIS</b><small>Postal and courier regulatory system</small></span></a>
+    <button id="menuBtn" class="menu-btn" aria-label="Menu">☰</button>
+    <nav>
+      <a href="#/">Overview</a>
+      <a href="#/capture">1 · Field capture</a>
+      <a href="#/engine">2 · Core engine</a>
+      <a href="#/bridge">3 · API bridge</a>
+      <a href="#/consumer">4 · Consumer</a>
+      <a href="#/command">5 · Command centre</a>
+      <a href="#/security">Security</a>
+      <a href="#/guide">Demo guide</a>
+    </nav>
+  </header>
+  <main id="app"></main>
+  <footer>DPCRIS prototype by Malawi Postal Services · built on the MPC Digital Hub · <a href="../">MPC Digital Hub</a> · <a href="../app/">MPS Wallet app</a></footer>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="../data.js"></script>
+  <script src="../ecommerce.js?v=2"></script>
+  <script src="../dpcris.js?v=3"></script>
+  <script src="shim.js?v=1"></script>
+  <script src="../web-dpcris.js?v=3"></script>
+  <script src="portal.js?v=1"></script>
+</body>
+</html>

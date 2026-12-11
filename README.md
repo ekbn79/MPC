@@ -46,3 +46,7 @@ Additions that cover the functions in MACRA's Digital Postal and Courier Regulat
 - **Track** (`#/track/<id>`): any operator's parcel, identity check (wallet address or one-time code) before personal data, rate limiting, consent per channel (SMS, WhatsApp, email), complaints with evidence uploads and delivery ratings.
 - **Chatbot**: answers tracking questions only after an ID check, in English and Chichewa (Chichewa wording to be reviewed by a native speaker).
 - **App** (Home → My parcels): parcels to or from the wallet address from every courier, notices, consent, complaints and ratings. iOS build planned.
+
+## DPCRIS prototype (stand-alone, added 11 Dec 2026)
+
+`dpcris/` is a stand-alone demo of the Digital Postal and Courier Regulatory Information System prepared by Malawi Postal Services in response to MACRA call MACRA/ICT4D/DPCRIS/2026/12/01. Live at `/MPC/dpcris/`. It is organised by the call's five layers (field capture, core engine, API bridge, consumer, command centre) plus security, with an overview mapped to the judging criteria and a demo guide mapping the 13 functions to screens. It reuses the shared `dpcris.js` and `web-dpcris.js` through a small host (`dpcris/shim.js`, `dpcris/portal.js`).
