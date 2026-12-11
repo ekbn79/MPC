@@ -169,3 +169,13 @@ nav a.appl { background: rgba(255,255,255,.95); color: var(--brand); }
 .mini li span:last-child { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .spark { vertical-align: middle; }
 .trend-strip { margin: 10px 0; font-size: 13.5px; } .trend-strip .chip b { margin-left: 4px; }
+
+/* DPCRIS readiness additions */
+.badge.bad { background: #fde8e8; color: #b42318; } .badge.warnb { background: #fff4e0; color: #a15c00; }
+.dp-label { border: 2px dashed #b9c2cc; max-width: 460px; }
+.dp-bar { width: 100%; height: 54px; display: block; } .dp-qr { width: 92px; height: 92px; display: block; }
+.code { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; white-space: pre; }
+.dp-session label select { min-width: 180px; }
+.dp-steps span.done { color: var(--ok); font-weight: 600; } .dp-steps span { display: inline-block; margin: 0 10px 6px 0; }
+details summary { cursor: pointer; color: var(--accent, #0b6); }
+@media print { .dp-label { break-inside: avoid; } }

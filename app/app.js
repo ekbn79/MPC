@@ -467,6 +467,87 @@ SH.compose = () => `<h3>New message</h3><form id="f-mail"><label>From</label><di
   <label>To<input name="to" required value="info@mra.gov.mw"></label><label>Subject<input name="subject" required value="Question about my TPIN"></label><label>Message<textarea name="body" rows="5">Hello,\n\n</textarea></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="reg" style="width:auto"> Send as registered mail with proof of delivery (MWK 500)</label><br><button class="btn grad">Send</button></form>`;
 
+// ---------- DPCRIS additions: my parcels (identity-gated by the wallet), consent, complaints, agent mode ----------
+const dpMine = () => DP.st.parcels.filter((p) => [p.receiver.wallet, p.sender.wallet].includes(S.p.email));
+const dpPill = (s) => `<span class="pill ${s.status === "On time" ? "ok" : "reg"}">${s.status}</span>`;
+const dpOpN = (id) => (DP_OPERATORS.find((o) => o.id === id) || { name: id }).name;
+const dpBaseHome = V.home;
+V.home = () => dpBaseHome().replace('<button class="insbanner" data-tab="insights">', `<button class="insbanner" data-tab="parcels"><span>📡</span><div><b>My parcels and alerts</b><small>Every courier, one place · ${dpMine().filter((p) => p.state < 4).length} on the way</small></div><span class="muted">›</span></button>
+  <button class="insbanner" data-tab="agent"><span>🧾</span><div><b>Agent mode</b><small>Counter and courier capture, works offline</small></div><span class="muted">›</span></button>
+  <button class="insbanner" data-tab="insights">`);
+V.parcels = () => {
+  const mine = dpMine();
+  return `<button class="chip" data-tab="home">← Home</button>
+  <h1 style="margin-top:12px">My parcels</h1>
+  <p class="small muted" style="margin-top:-6px">Parcels sent to or from <b class="mono">${esc(S.p.email)}</b>, from MPC and every licensed courier. Your verified wallet address is your ID check, so only you see names and places.</p>
+  <div class="list">${mine.map((p) => { const s = DP.standard(p); return `<button class="item" data-dpp="${p.id}"><div class="ic">${p.state >= 4 ? "✅" : p.state >= 3 ? "📬" : "🚚"}</div><div class="tx"><b>${p.id}</b><small>${esc(dpOpN(p.op))} · ${esc(p.origin)} → ${esc(p.dest)}</small><small>${DP_STATES[p.state]} · standard ${s.days} day(s)</small></div><div class="amt">${dpPill(s)}</div></button>`; }).join("") || `<div class="item"><div class="tx muted">No parcels yet</div></div>`}</div>
+  <h2>Notices I get</h2><div class="list">${mine.flatMap((p) => p.notices.filter((n) => n.to.includes("Receiver")).map((n) => `<div class="item"><div class="ic">${n.ch === "SMS" ? "💬" : n.ch === "WhatsApp" ? "🟢" : "✉️"}</div><div class="tx"><b>${n.ch}</b><small>${esc(n.msg)}</small></div><div class="amt small muted">${n.t.slice(5)}</div></div>`)).slice(0, 6).join("") || `<div class="item"><div class="tx muted">None yet</div></div>`}</div>
+  <p class="small muted">Tracking data follows MACRA's DPCRIS parcel standard. Android app now; iOS app planned.</p>`;
+};
+SH.dpp = (id) => {
+  const p = DP.find(id), s = DP.standard(p);
+  return `<h3>📦 ${p.id}</h3><p class="small muted">${esc(dpOpN(p.op))} · ${p.service} · ${p.route} · licence ${p.licence.status}</p>
+  <div class="list">${DP_STATES.map((st2, i) => `<div class="item"><div class="ic">${i <= p.state ? "✅" : "⚪"}</div><div class="tx"><b>${st2}</b><small>${p.events[i] ? esc(p.events[i].office) + " · " + dpStamp(p.events[i].at) : "-"}</small></div></div>`).join("")}</div>
+  <div class="kv"><span class="muted">Standard</span><b>${s.days} day(s) · ${s.status}</b></div><div class="kv"><span class="muted">Sender</span><b>${esc(p.sender.name)}</b></div><div class="kv"><span class="muted">Paid</span><b>${mwk(p.tariffApplied)}</b></div>
+  <div style="background:#fff;border-radius:12px;padding:10px;margin:10px 0">${dpBarcode(p.id, 46)}<div class="mono small" style="text-align:center;color:#000">${p.id}</div></div>
+  <form id="f-dpc" data-id="${p.id}"><b class="small">Send me notices by</b><div class="chips" style="margin-top:6px">${[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["email", "Email"]].map(([k, l]) => `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="${k}" ${p.consent[k] ? "checked" : ""} style="width:auto;margin:0">${l}</label>`).join("")}</div><button class="btn sm ghost">Save preferences</button></form><br>
+  ${p.state >= 4 ? `<b class="small">Rate this delivery</b><div class="chips" style="margin-top:6px">${[1, 2, 3, 4, 5].map((n) => `<button class="chip ${p.rating === n ? "on" : ""}" data-dprate="${p.id}:${n}">${n} ★</button>`).join("")}</div>` : ""}
+  <button class="btn ghost" data-dpcomp="${p.id}">Report a problem</button>`;
+};
+SH.dpcomp = (id) => `<h3>Report a problem with ${id}</h3><form id="f-dpcomp" data-id="${id}"><label>Problem<select name="category"><option>Delayed</option><option>Damaged</option><option>Lost</option><option>Overcharged</option><option>Rude service</option></select></label>
+  <label>What happened<textarea name="text" rows="3" required>The parcel arrived damaged.</textarea></label><label>Photos or receipt<input type="file" name="ev" accept="image/*,application/pdf" multiple></label>
+  <p class="small muted">Sent to the courier and to MACRA with a fingerprint of each file, so the evidence can't be swapped later.</p><button class="btn grad">Send complaint</button></form>`;
+V.agent = () => {
+  const s = DP.st, op = "MPC", open = s.parcels.filter((p) => p.op === op && p.state < 4).slice(0, 8);
+  return `<button class="chip" data-tab="home">← Home</button>
+  <h1 style="margin-top:12px">Agent mode</h1>
+  <p class="small muted" style="margin-top:-6px">For post office clerks and couriers. Capture parcels and each step with or without signal; events wait on the phone and sync later, never twice.</p>
+  <div class="grid2"><button class="tile" data-dpa="online"><small>Connection</small><b style="font-size:18px">${s.online ? "🟢 Online" : "🔴 Offline"}</b><small>Tap to ${s.online ? "go offline" : "go online"}</small></button>
+  <button class="tile" data-dpa="sync"><small>Waiting to sync</small><b style="font-size:18px">${s.outbox.length}</b><small>${s.online ? "Tap to sync" : "Syncs when online"}</small></button></div>
+  <h2>Register a parcel</h2>
+  <form id="f-dpreg" class="list" style="padding:12px"><div class="grid2"><label style="margin-top:0">Service<select name="service">${DP_SERVICES.map((v) => `<option>${v}</option>`).join("")}</select></label><label style="margin-top:0">Weight kg<input name="weight" type="number" step="0.1" min="0.05" max="30" value="1.2"></label>
+  <label>From<select name="origin">${DISTRICTS.map((d) => `<option ${d === S.p.district ? "selected" : ""}>${d}</option>`).join("")}</select></label><label>To<select name="dest">${DISTRICTS.map((d) => `<option ${d === "Lilongwe" ? "selected" : ""}>${d}</option>`).join("")}</select></label></div>
+  <label>Receiver<input name="rname" value="Grace Chirwa" required></label><label>Receiver phone<input name="rphone" value="+265 88 731 2290" required></label><label>Receiver address (optional)<input name="rwallet" value="grace@chirwa.mw"></label>
+  <div class="chips" style="margin-top:10px">${[["csms", "SMS", 1], ["cwa", "WhatsApp", 0], ["cemail", "Email", 1]].map(([k, l, c]) => `<label class="chip" style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="${k}" ${c ? "checked" : ""} style="width:auto;margin:0">${l}</label>`).join("")}</div>
+  <input type="hidden" name="sname" value="${esc(S.p.first + " " + S.p.surname)}"><input type="hidden" name="sphone" value="${esc(S.p.phone)}"><input type="hidden" name="swallet" value="${esc(S.p.email)}">
+  <button class="btn grad">Register and make label</button></form>
+  <h2>Scan or update</h2>
+  <form id="f-dpscan" class="list" style="padding:12px"><label style="margin-top:0">Parcel ID<input name="id" placeholder="Scan or type" value="${esc(S.dpSel || "")}"></label>
+  <div class="chips" style="margin-top:10px">${DP_STATES.slice(1).map((x) => `<button class="chip" name="state" value="${x}">${x}</button>`).join("")}</div></form>
+  <h2>Open parcels</h2><div class="list">${open.map((p) => `<button class="item" data-dpsel="${p.id}"><div class="ic">📦</div><div class="tx"><b>${p.id}</b><small>${esc(p.origin)} → ${esc(p.dest)} · ${DP_STATES[p.state]}</small></div><div class="amt">${dpPill(DP.standard(p))}</div></button>`).join("")}</div>
+  <h2>Sync log</h2><div class="list">${s.syncLog.slice(0, 6).map((l) => `<div class="item"><div class="tx"><small style="white-space:normal;color:var(--ink)">${esc(l.msg)}</small><small class="mono">${l.eid} · ${l.t.slice(11)}</small></div></div>`).join("") || `<div class="item"><div class="tx muted">Nothing yet</div></div>`}</div>
+  <p class="small muted">On a real agent phone the outbox is encrypted with the Android Keystore. Sample data only.</p>`;
+};
+SH.dplabel = (id) => { const p = DP.find(id) || (DP.st.outbox.find((e) => e.parcel && e.parcel.id === id) || {}).parcel; return `<h3>Label ${p.id}</h3><div style="background:#fff;color:#000;border-radius:12px;padding:12px">
+  <div style="display:flex;justify-content:space-between;font-size:13px"><b>📮 Malawi Postal Services</b><span>${p.service} · ${p.band}</span></div>${dpBarcode(p.id, 50)}<div class="mono" style="text-align:center;letter-spacing:2px">${p.id}</div>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><div style="width:84px">${dpQr(p.id + "|" + p.op + "|" + p.dest)}</div><div style="font-size:13px">To <b>${esc(p.dest)}</b><br>${esc(p.receiver.name)}<br>${mwk(p.tariffApplied)} · ${p.tariffVersion}<br>Licence ${p.licence.status}</div></div></div>
+  <p class="small muted">${DP.st.online ? "Sent to the server." : "Saved on this phone. It will sync when you are back online."}</p>`; };
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b || !S.p) return; const d = b.dataset;
+  if (d.dpp) return sheet(SH.dpp(d.dpp));
+  if (d.dpcomp) return sheet(SH.dpcomp(d.dpcomp));
+  if (d.dprate) { const [id, n] = d.dprate.split(":"); DP.rate(id, +n, S.p.email); sheet(SH.dpp(id)); return toast("Thanks for rating"); }
+  if (d.dpsel) { S.dpSel = d.dpsel; save(); render(); return; }
+  if (d.dpa === "online") { DP.setOnline(!DP.st.online); render(); return toast(DP.st.online ? "Back online" : "Offline: events will wait on this phone"); }
+  if (d.dpa === "sync") { if (!DP.st.online) return toast("Go online to sync"); const r = DP.sync(); render(); return toast(`Synced ${r.sent}, retrying ${r.retry}, duplicates ignored ${r.dup}`); }
+});
+document.addEventListener("submit", async (e) => {
+  const f = e.target, fd = new FormData(f);
+  if (f.id === "f-dpc") { DP.setConsent(f.dataset.id, { sms: fd.get("sms") === "on", whatsapp: fd.get("whatsapp") === "on", email: fd.get("email") === "on" }, S.p.email); close(); return toast("Notice preferences saved"); }
+  if (f.id === "f-dpcomp") {
+    const p = DP.find(f.dataset.id), ev = [];
+    for (const file of Array.from(f.querySelector("input[type=file]").files || []).slice(0, 5)) { let h = ""; try { h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()))).map((x) => x.toString(16).padStart(2, "0")).join(""); } catch (er) { h = dpSha256(file.name + file.size); } ev.push({ name: file.name, size: file.size, type: file.type, hash: h }); }
+    const c = DP.complain({ parcel: p.id, op: p.op, category: fd.get("category"), text: fd.get("text"), evidence: ev, by: S.p.email });
+    S.mail.unshift({ id: "m" + Date.now(), from: dpOpN(p.op), fromAddr: "complaints@" + p.op.toLowerCase() + ".mw", subject: `Complaint ${c.id} received`, body: `We have your complaint about ${p.id} (${c.category}) with ${ev.length} file(s). A copy has gone to MACRA. We reply within 5 working days.\n\n(demo message)`, date: "Now", unread: true, tag: "Parcel" });
+    save(); close(); render(); return toast(`Complaint ${c.id} sent`);
+  }
+  if (f.id === "f-dpreg") { const p = DP.newParcel({ ...Object.fromEntries(fd), op: "MPC" }); S.dpSel = p.id; save(); render(); return sheet(SH.dplabel(p.id)); }
+  if (f.id === "f-dpscan") { const id = String(fd.get("id") || "").trim().toUpperCase(), stt = e.submitter && e.submitter.value; if (!id) return toast("Type or scan a parcel ID"); if (!DP.find(id) && !DP.st.outbox.some((x) => x.parcel && x.parcel.id === id)) return toast("No parcel " + id); if (stt) { DP.capture({ type: "event", id, state: stt }); toast(`${id}: ${stt} ${DP.st.online ? "sent" : "saved offline"}`); } S.dpSel = id; save(); render(); }
+});
+const dpBaseRender = render;
+render = function () { if (S.p) { DP_CHAT_IDENTITY = S.p.email; DP.ensureFor(S.p.email, S.p.first + " " + S.p.surname, S.p.phone, S.p.district); } dpBaseRender(); };
+
 render();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 }
