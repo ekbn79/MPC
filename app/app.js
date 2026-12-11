@@ -131,7 +131,8 @@ V.home = () => {
   <div class="actions">
     ${[["compose", "✏️", "Write"], ["share", "▦", "Share"], ["send", "↗", "Send money"], ["pay", "⚡", "Pay bills"], ["events", "🎟️", "Events"]].map(([a, i, l]) => `<button class="act" data-open="${a}"><span>${i}</span>${l}</button>`).join("")}
   </div>
-  ${typeof FX_RATES !== "undefined" ? `<h2>Forex <button data-open="fx">Convert</button></h2>
+  <button class="insbanner" data-tab="insights"><span>📊</span><div><b>Insights</b><small>Demand forecast and forex rates</small></div><span class="muted">›</span></button>
+  ${typeof FX_RATES !== "undefined" ? `<h2>Forex <button data-tab="insights">Insights</button></h2>
   <div class="fxrow">${FX_RATES.slice(0, 5).map(([c, n, f, mid, ch]) => `<button class="fxc" data-open="fx"><span>${f} ${c}</span><b>${fxFmt(mid)}</b><small class="${ch > 0 ? "up" : ch < 0 ? "down" : "muted"}">${ch > 0 ? "▲" : ch < 0 ? "▼" : "–"} ${Math.abs(ch).toFixed(1)}%</small></button>`).join("")}</div>` : ""}
   <h2>Recent mail <button data-tab="mail">Open mailbox</button></h2>
   <div class="list">${recent.map((m) => `<button class="item ${m.unread ? "unread" : ""}" data-mail="${m.id}"><div class="ic">${m.reg ? "🔏" : m.tag === "Parcel" ? "📦" : "✉️"}</div><div class="tx"><b>${esc(m.from)}</b><small>${esc(m.subject)}</small></div><div class="amt small muted">${m.date}</div></button>`).join("")}</div>
@@ -172,7 +173,7 @@ V.shop = () => {
   return `
   <div class="top"><h1 style="margin:0">District market</h1><button class="iconbtn" data-open="cart" aria-label="Cart">🛒${n ? `<span class="pill" style="position:absolute;margin:-26px 0 0 26px;background:var(--brand);color:#fff">${n}</span>` : ""}</button></div>
   <p class="small muted" style="margin-top:-6px">28 district shops. Your money waits in escrow until you confirm delivery.</p>
-  ${typeof DEMAND !== "undefined" ? `<h2 style="margin-top:6px">🔥 Selling high <button data-open="trends">Forecast</button></h2><div class="chips">${DEMAND.high("Product").slice(0, 6).map((r) => `<button class="chip" data-add="${r.id}">${r.img} ${esc(r.name.split(",")[0])} <b class="up">+${Math.round(r.growth * 100)}%</b></button>`).join("")}</div>` : ""}
+  ${typeof DEMAND !== "undefined" ? `<h2 style="margin-top:6px">🔥 Selling high <button data-tab="insights">Insights</button></h2><div class="chips">${DEMAND.high("Product").slice(0, 6).map((r) => `<button class="chip" data-add="${r.id}">${r.img} ${esc(r.name.split(",")[0])} <b class="up">+${Math.round(r.growth * 100)}%</b></button>`).join("")}</div>` : ""}
   <div class="chips">${ds.map((d) => `<button class="chip ${S.shopD === d ? "on" : ""}" data-shopd="${d}">${d === "All" ? "All districts" : "Shop " + d}</button>`).join("")}</div>
   <div class="grid2">${list.map((p) => `<div class="tile"><div class="pi">${p.img}</div><b>${esc(p.name)}</b><small>${p.district} · ${esc(p.seller)}</small>${typeof DEMAND !== "undefined" ? (() => { const r = DEMAND.rows.find((x) => x.id === p.id); return r && r.demand === "High" ? `<span class="pill ok">🔥 High demand</span>` : r && r.demand === "Low" ? `<span class="pill">📉 Deal soon</span>` : ""; })() : ""}<div class="row"><b>${mwk(p.price)}</b><button class="btn sm grad" data-add="${p.id}">Add</button></div><button class="linkbtn" data-share="${esc(p.name)}">↗ Share</button></div>`).join("")}</div>
   ${S.orders.length ? `<h2>My orders</h2><div class="list">${S.orders.map((o) => `<button class="item" data-track="${o.id}"><div class="ic">📦</div><div class="tx"><b>${o.id} · ${mwk(o.total)}</b><small>${esc(o.status)}</small></div>${o.status.startsWith("Delivered") ? `<span class="pill ok">Done</span>` : `<span class="pill">Track ›</span>`}</button>`).join("")}</div>` : ""}`;
@@ -188,6 +189,30 @@ V.services = () => {
   ${cats.map((c) => `<h2 style="margin-top:16px">${c.icon} ${c.cat}</h2><div class="small muted" style="margin:-6px 0 8px">${esc(c.agency)}</div>
     <div class="list">${c.items.map(([n, fee]) => `<button class="item" data-svc="${esc(c.cat)}|${esc(n)}"><div class="tx"><b>${esc(n)}</b></div><div class="amt small">${fee ? mwk(fee) : '<span class="pill ok">Free</span>'}</div></button>`).join("")}</div>`).join("") || `<p class="muted">No service matches “${esc(S.svcQ)}”.</p>`}
   ${S.reqs.length ? `<h2>My applications</h2><div class="list">${S.reqs.map((r) => `<div class="item"><div class="ic">📄</div><div class="tx"><b>${esc(r.name)}</b><small>${r.ref} · ${r.d}</small></div><span class="pill">${r.status}</span></div>`).join("")}</div>` : ""}`;
+};
+
+V.insights = () => {
+  const f = S.insF || "All";
+  const rows = DEMAND.rows.filter((r) => f === "All" || r.demand === f || r.kind === f).sort((a, b) => b.growth - a.growth);
+  const hi = DEMAND.high(), lo = DEMAND.low();
+  return `<button class="chip" data-tab="home">← Home</button>
+  <h1 style="margin-top:12px">Insights</h1>
+  <p class="small muted" style="margin-top:-6px">Demand forecast for the next 4 weeks and today's forex rates.</p>
+  <div class="grid2">
+    <div class="tile"><small>📈 Selling high</small><b style="font-size:24px">${hi.length}</b><small>Top: ${esc(hi[0].name.split(",")[0])} <span class="up">+${Math.round(hi[0].growth * 100)}%</span></small></div>
+    <div class="tile"><small>📉 Selling low</small><b style="font-size:24px">${lo.length}</b><small>Most: ${esc(lo[0].name.split(",")[0])} <span class="down">${Math.round(lo[0].growth * 100)}%</span></small></div>
+  </div>
+  <h2>💱 Forex <span class="small muted" style="font-weight:400">${FX_ASOF}</span></h2>
+  <form id="f-fx" class="list" style="padding:12px"><div class="grid2" style="align-items:end"><label style="grid-column:1/-1;margin-top:0">Amount<input name="amt" type="number" min="0" step="any" value="100" inputmode="decimal"></label>
+    <label>From<select name="from">${["MWK", ...FX_RATES.map((r) => r[0])].map((c) => `<option ${c === "USD" ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label>To<select name="to">${["MWK", ...FX_RATES.map((r) => r[0])].map((c) => `<option ${c === "MWK" ? "selected" : ""}>${c}</option>`).join("")}</select></label></div>
+    <div class="big-amt" id="fxOut" style="margin-bottom:0"></div></form>
+  <div class="fxrow" style="margin-top:10px">${FX_RATES.map(([c, n, fl, mid, ch]) => `<div class="fxc"><span>${fl} ${c}</span><b>${fxFmt(mid)}</b><small class="muted">buy ${fxFmt(mid * (1 - FX_SPREAD))}</small><small class="muted">sell ${fxFmt(mid * (1 + FX_SPREAD))}</small><small class="${ch > 0 ? "up" : ch < 0 ? "down" : "muted"}">${ch > 0 ? "▲" : ch < 0 ? "▼" : "–"} ${Math.abs(ch).toFixed(1)}%</small></div>`).join("")}</div>
+  <p class="small muted">Indicative rates. A live system reads the Reserve Bank of Malawi and partner-bank feeds.</p>
+  <h2>📊 Demand forecast</h2>
+  <div class="chips">${["All", "High", "Steady", "Low", "Product", "Service"].map((x) => `<button class="chip ${f === x ? "on" : ""}" data-insf="${x}">${x === "All" ? "Everything" : x === "Product" ? "Products" : x === "Service" ? "Services" : x}</button>`).join("")}</div>
+  <div class="list">${rows.map((r) => `<div class="item" style="align-items:flex-start"><div class="ic">${r.img || "🛎️"}</div><div class="tx"><b style="white-space:normal">${esc(r.name)}</b><small>${r.kind}${r.district ? " · " + r.district : ""} · next 4 wks ${r.next4.toLocaleString()} · ${r.conf}% conf.</small><small style="white-space:normal;color:var(--ink);margin-top:4px">${r.advice}</small></div><div class="amt ${r.demand === "High" ? "up" : r.demand === "Low" ? "down" : "muted"}">${sparkSvg(r.hist, r.fc, 64, 22)}<small>${r.growth > 0 ? "+" : ""}${Math.round(r.growth * 100)}%</small><small><span class="pill ${r.demand === "High" ? "ok" : r.demand === "Low" ? "reg" : ""}">${r.demand}</span></small></div></div>`).join("")}</div>
+  <p class="small muted">Solid line: last 12 weeks; dashed: forecast. Sample data; the model would retrain weekly on real orders.</p>`;
 };
 
 V.learn = () => {
@@ -294,6 +319,7 @@ function render() {
   if (!S.p) return onboarding();
   tabs();
   $("#screen").innerHTML = V[S.tab]();
+  const fxs = $("#screen #f-fx"); if (fxs) { const upd = () => { const fd = new FormData(fxs); $("#fxOut").textContent = fxFmt(fxConvert(+fd.get("amt") || 0, fd.get("from"), fd.get("to"))) + " " + fd.get("to"); }; fxs.addEventListener("input", upd); fxs.addEventListener("submit", (e) => e.preventDefault()); upd(); }
   const q = $("#svcQ");
   if (q) q.addEventListener("input", () => { S.svcQ = q.value; const pos = q.selectionStart; render(); const n = $("#svcQ"); n.focus(); n.setSelectionRange(pos, pos); });
 }
@@ -308,6 +334,7 @@ document.addEventListener("click", (e) => {
   if (d.util) return openSheet("util:" + d.util);
   if (d.act === "hide") { S.hide = !S.hide; save(); return render(); }
   if (d.act === "reset") { localStorage.removeItem(KEY); LEARN.reset(); S = fresh(); close(); return render(); }
+  if (d.insf) { S.insF = d.insf; save(); return render(); }
   if (d.mailf) { S.mailF = d.mailf; save(); return render(); }
   if (d.shopd) { S.shopD = d.shopd; save(); return render(); }
   if (d.evcat) { S.evCat = d.evcat; save(); return render(); }
