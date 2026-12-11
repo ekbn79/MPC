@@ -7,6 +7,8 @@ const dpOpName = (id) => (DP_OPERATORS.find((o) => o.id === id) || { name: id })
 const dpSev = (s) => `<span class="badge ${s === "Serious" ? "bad" : "warnb"}">${s}</span>`;
 let dpTrackOk = {}; // parcels verified in this browser session
 let dpAgentSel = null;
+let dpGeo; try { dpGeo = JSON.parse(localStorage.getItem("mps-geo-v1")) || {}; } catch (e) { dpGeo = {}; }
+const dpSetGeo = (g) => { dpGeo = g; try { localStorage.setItem("mps-geo-v1", JSON.stringify(g)); } catch (e) {} };
 
 function dpLabel(p) {
   return `<div class="dp-label card"><div class="row between"><b>📮 ${dpEsc(dpOpName(p.op))}</b><span class="mono small">${p.service} · band ${p.band}</span></div>
@@ -32,7 +34,7 @@ function dpMfaGate() {
 // ----- Agent capture (Layer 1) -----
 views.agent = () => {
   const s = DP.st, sess = s.session, op = sess.op === "ALL" ? "MPC" : sess.op;
-  const mine = s.parcels.filter((p) => p.op === op && p.state < 4).slice(0, 12);
+  const mine = s.parcels.filter((p) => p.op === op && p.state < 4 && GEO.parcel(dpGeo, p)).slice(0, 12);
   const sel = dpAgentSel && (DP.find(dpAgentSel) || (s.outbox.find((e) => e.parcel && e.parcel.id === dpAgentSel) || {}).parcel);
   return `<h1>Counter and courier capture</h1>
   <p class="lead">The agent app for post office clerks and couriers (DPCRIS Layer 1). It records every parcel and each step (registered, dispatched, in transit, arrived, collected) even with no signal, keeps events on the device and syncs them later with retries. Each event has its own ID, so a resend is never counted twice.</p>
@@ -60,7 +62,7 @@ views.agent = () => {
   <form class="card" id="dpScan"><h3>Scan or update a parcel</h3><div class="row"><input name="id" placeholder="Scan or type a parcel ID" value="${sel ? sel.id : ""}" style="flex:1;margin:0"><label class="btn small" style="margin:0">📷 Photo<input type="file" accept="image/*" capture="environment" id="dpCam" hidden></label></div>
     <div class="row" style="margin-top:8px">${DP_STATES.slice(1).map((st2) => `<button class="btn small" name="state" value="${st2}">${st2}</button>`).join("")}</div>
     <p class="small muted">The photo option reads a barcode with the phone camera where the browser supports it; otherwise type the ID.</p></form></div></div>
-  <h2 class="section-title">Open parcels for ${op}</h2>
+  <h2 class="section-title">Open parcels for ${op}</h2>${GEO.bar("geoAgent", dpGeo)}
   <div class="table-wrap"><table><thead><tr><th>Parcel</th><th>Route</th><th>Service</th><th>State</th><th>Standard</th><th></th></tr></thead><tbody>
   ${mine.map((p) => `<tr><td class="mono">${p.id}</td><td>${dpEsc(p.origin)} → ${dpEsc(p.dest)}</td><td>${p.service}</td><td>${dpState(p)}</td><td>${dpStd(DP.standard(p))}</td><td><button class="btn small" data-dpsel="${p.id}">Select</button></td></tr>`).join("")}</tbody></table></div>
   <h2 class="section-title">Device outbox and sync log</h2>
@@ -78,9 +80,10 @@ views.regulator = (tab) => {
   <p class="lead">What MACRA's Digital Postal and Courier Regulatory Information System needs from every licensed operator, built into the MPC model so MPC is the first operator ready to connect. MACRA officers see all operators; each operator sees only its own data.</p>
   ${dpSessionBar()}`;
   if (gate) return head + gate;
-  const P = DP.scope(DP.st.parcels), A = DP.alerts().filter((a) => DP.st.session.role === "officer" || a.op === DP.st.session.op);
+  const P = DP.scope(DP.st.parcels).filter((p) => GEO.parcel(dpGeo, p)), inP = new Set(P.map((p) => p.id));
+  const A = DP.alerts().filter((a) => (DP.st.session.role === "officer" || a.op === DP.st.session.op) && (inP.has(a.parcel) || (a.id.startsWith("AL-LIC-") && P.some((p) => p.op === a.op))));
   const nav = `<div class="row dp-tabs" style="margin-bottom:12px;flex-wrap:wrap">${DP_TABS.map(([k, l]) => `<a class="btn small ${k === tab ? "primary" : ""}" href="#/regulator/${k}">${l}</a>`).join("")}</div>`;
-  return head + nav + (DP_RTAB[tab] || DP_RTAB.overview)(P, A);
+  return head + GEO.bar("geoReg", dpGeo) + nav + (DP_RTAB[tab] || DP_RTAB.overview)(P, A);
 };
 const DP_RTAB = {
   overview(P, A) {
@@ -95,6 +98,7 @@ const DP_RTAB = {
     <h2 class="section-title">Operators</h2><div class="table-wrap"><table><thead><tr><th>Operator</th><th>Licence</th><th class="r">Parcels</th><th class="r">On time</th><th class="r">Delayed</th><th class="r">Alerts</th><th class="r">Revenue</th><th class="r">Satisfaction</th></tr></thead><tbody>
     ${ops.map((o) => { const ps = P.filter((p) => p.op === o.id), ss = ps.map((p) => DP.standard(p)), rt = ps.filter((p) => p.rating), l = DP_LICENCE_REGISTER[o.id];
       return `<tr><td><b>${o.id}</b> ${dpEsc(o.name)}<div class="small muted">${o.kind}</div></td><td><span class="badge ${l.status === "Valid" ? "ok" : "bad"}">${l.status}</span></td><td class="r">${ps.length}</td><td class="r">${Math.round((ss.filter((s) => s.status === "On time").length / Math.max(1, ss.length)) * 100)}%</td><td class="r">${ss.filter((s) => s.status === "Delayed" || s.status === "Late").length}</td><td class="r">${A.filter((a) => a.op === o.id).length}</td><td class="r">${dpMwk(ps.reduce((a, p) => a + p.revenue, 0))}</td><td class="r">${rt.length ? (rt.reduce((a, p) => a + p.rating, 0) / rt.length).toFixed(1) + " ★" : "-"}</td></tr>`; }).join("")}</tbody></table></div>
+    ${dpGeoTable(P, A)}
     <h2 class="section-title">Parcels by lifecycle state</h2><div class="card">${DP_STATES.map((s, i) => { const n = P.filter((p) => p.state === i).length; return `<div class="bar-row"><span style="width:110px">${s}</span><div class="bar" style="flex:1"><i style="width:${(n / Math.max(1, P.length)) * 100}%"></i></div><b style="width:40px;text-align:right">${n}</b></div>`; }).join("")}</div>
     <h2 class="section-title">Top alerts</h2>${dpAlertTable(A.slice(0, 6))}<p><a class="btn small" href="#/regulator/alerts">All alerts</a></p>`;
   },
@@ -246,4 +250,26 @@ extraBind = function (route, app) {
     if (k === "audit-csv") downloadFile("dpcris-audit-log.csv", toCSV([["seq", "time", "actor", "role", "action", "detail", "prev_hash", "hash"], ...DP.st.audit.map((e) => [e.seq, e.t, e.actor, e.role, e.action, e.detail, e.prev, e.hash])]), "text/csv");
     DP.audit(DP.who(), DP.st.session.role, "Export", k);
   }));
+};
+
+// ----- Geography: national, region, district and post office views (added 11 Dec 2026) -----
+function dpGeoTable(P, A) {
+  const f = dpGeo, lvl = GEO.level(f);
+  const sum = (ps) => { const ss = ps.map((p) => DP.standard(p)); return { n: ps.length, on: Math.round((ss.filter((x) => x.status === "On time").length / Math.max(1, ss.length)) * 100), late: ss.filter((x) => x.status === "Delayed" || x.status === "Late").length, al: A.filter((a) => ps.some((p) => p.id === a.parcel)).length, rev: ps.reduce((a, p) => a + p.revenue, 0) }; };
+  const row = (name, ps, link) => { const x = sum(ps); return `<tr><td>${link ? `<button class="link" data-geoset='${JSON.stringify(link)}'>${dpEsc(name)}</button>` : dpEsc(name)}</td><td class="r">${x.n}</td><td class="r">${x.on}%</td><td class="r">${x.late}</td><td class="r">${x.al}</td><td class="r">${dpMwk(x.rev)}</td></tr>`; };
+  const touches = (p, d, u) => (p.origin === d && (!u || GEO.unitOf(p.origin, p.id + "o") === u)) || (p.dest === d && (!u || GEO.unitOf(p.dest, p.id + "d") === u));
+  let body = "", title;
+  if (lvl === "National") { title = "By region and district"; body = Object.entries(REGIONS).map(([r, ds]) => `<tr class="geo-region"><td colspan="6"><button class="link" data-geoset='${JSON.stringify({ region: r })}'><b>${r} Region</b></button></td></tr>` + row(r + " Region total", P.filter((p) => ds.includes(p.origin) || ds.includes(p.dest))) + ds.map((d) => row("↳ " + d, P.filter((p) => touches(p, d)), { region: r, district: d })).join("")).join(""); }
+  else if (lvl === "Region") { title = "Districts in the " + f.region + " Region"; body = REGIONS[f.region].map((d) => row(d, P.filter((p) => touches(p, d)), { region: f.region, district: d })).join(""); }
+  else { title = "Post offices in " + f.district; body = POST_UNITS[f.district].map((u) => row(u, P.filter((p) => touches(p, f.district, u)), { region: f.region, district: f.district, unit: u })).join(""); }
+  return `<h2 class="section-title">${title}</h2><div class="table-wrap"><table><thead><tr><th>Area</th><th class="r">Parcels</th><th class="r">On time</th><th class="r">Delayed</th><th class="r">Alerts</th><th class="r">Revenue</th></tr></thead><tbody>${body}</tbody></table></div><p class="small muted">A parcel counts in an area when it is sent from or delivered to a post office there. Post office list is a sample; a live system loads MPC's register of offices.</p>`;
+}
+const dpBaseInsights = views.insights;
+views.insights = () => GEO.withDemand(dpGeo, () => dpBaseInsights().replace('<div class="grid four kpis">', GEO.bar("geoIns", dpGeo) + (GEO.level(dpGeo) !== "National" ? `<p class="small muted">${dpEsc(GEO.label(dpGeo))}: products from the district shop${dpGeo.region && !dpGeo.district ? "s in this region" : ""}; service volumes are an estimated share of the national total until local models are trained.</p>` : "") + '<div class="grid four kpis">'));
+const dpGeoPrevBind = extraBind;
+extraBind = function (route, app) {
+  dpGeoPrevBind(route, app);
+  ["geoReg", "geoAgent", "geoIns"].forEach((id) => GEO.wire(app, id, () => dpGeo, dpSetGeo, render));
+  app.querySelectorAll("[data-geoset]").forEach((b) => b.addEventListener("click", () => { const g = JSON.parse(b.dataset.geoset); dpSetGeo({ region: g.region || "", district: g.district || "", unit: g.unit || "" }); render(); }));
+  GEO.groupSelects(app);
 };

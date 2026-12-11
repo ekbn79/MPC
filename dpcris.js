@@ -405,3 +405,77 @@ if (typeof botAnswer === "function") {
   botAnswer = function (text) { return DP.chat(text, typeof DP_CHAT_IDENTITY !== "undefined" ? DP_CHAT_IDENTITY : null) || dpBaseBot(text); };
 }
 var DP_CHAT_IDENTITY = null;
+
+// ---------- Geography: national → region → district → post office unit (added 11 Dec 2026) ----------
+// Sample list of post office units per district: the main office plus known towns. A live system loads MPC's register of offices.
+const DP_TOWNS = {
+  Lilongwe: ["Lilongwe City Centre", "Lilongwe Old Town", "Kanengo", "Area 25"], Blantyre: ["Blantyre", "Limbe", "Ndirande"], Mzimba: ["Mzuzu", "Mzimba Boma", "Ekwendeni", "Embangweni"],
+  Zomba: ["Zomba", "Domasi"], Mangochi: ["Mangochi", "Monkey Bay"], Kasungu: ["Kasungu", "Santhe"], Nkhotakota: ["Nkhotakota", "Dwangwa"], Salima: ["Salima", "Senga Bay"],
+  Karonga: ["Karonga", "Chilumba"], Thyolo: ["Thyolo", "Luchenza"], Mulanje: ["Mulanje", "Chitakale"], Ntcheu: ["Ntcheu", "Lizulu"], Dedza: ["Dedza", "Mua"], Machinga: ["Liwonde", "Machinga Boma"], Rumphi: ["Rumphi", "Bolero"],
+};
+const POST_UNITS = {};
+DISTRICTS.forEach((d) => { POST_UNITS[d] = (DP_TOWNS[d] || [d]).map((t, i) => (i === 0 ? t + " main post office" : t + " post office")).concat([d + " agency counter"]); });
+const GEO = {
+  regionOf: (d) => DP_REGION_OF(d),
+  unitOf(district, key) { const u = POST_UNITS[district]; if (!u) return district; return u[parseInt(dpSha256(String(key)).slice(0, 4), 16) % u.length]; },
+  // f = {region, district, unit}; empty fields mean "all"
+  match(f, district, unit) { if (!f || (!f.region && !f.district && !f.unit)) return true; if (!district || !POST_UNITS[district]) return false; if (f.region && GEO.regionOf(district) !== f.region) return false; if (f.district && district !== f.district) return false; if (f.unit && unit !== f.unit) return false; return true; },
+  parcel(f, p) { return GEO.match(f, p.origin, GEO.unitOf(p.origin, p.id + "o")) || GEO.match(f, p.dest, GEO.unitOf(p.dest, p.id + "d")); },
+  label(f) { return !f || (!f.region && !f.district && !f.unit) ? "All of Malawi" : f.unit || f.district || f.region + " Region"; },
+  level(f) { return !f || (!f.region && !f.district && !f.unit) ? "National" : f.unit ? "Post office" : f.district ? "District" : "Region"; },
+  // Cascading filter: National → Region → District → Post office
+  bar(id, f, cls) {
+    f = f || {}; const ds = f.region ? REGIONS[f.region] : DISTRICTS;
+    return `<form class="geo-bar ${cls || ""}" id="${id}"><span class="geo-lvl">📍 ${GEO.level(f)}: <b>${dpEsc(GEO.label(f))}</b></span>
+      <select name="region" aria-label="Region"><option value="">National (all regions)</option>${Object.keys(REGIONS).map((r) => `<option ${f.region === r ? "selected" : ""}>${r}</option>`).join("")}</select>
+      <select name="district" aria-label="District"><option value="">All districts${f.region ? " in " + f.region : ""}</option>${(f.region ? [[f.region, ds]] : Object.entries(REGIONS)).map(([r, list]) => `<optgroup label="${r} Region">${list.map((d) => `<option ${f.district === d ? "selected" : ""}>${d}</option>`).join("")}</optgroup>`).join("")}</select>
+      <select name="unit" aria-label="Post office" ${f.district ? "" : "disabled"}><option value="">${f.district ? "All post offices in " + dpEsc(f.district) : "Post office (pick a district)"}</option>${f.district ? POST_UNITS[f.district].map((u) => `<option ${f.unit === u ? "selected" : ""}>${dpEsc(u)}</option>`).join("") : ""}</select>
+      ${f.region || f.district ? `<button type="button" class="geo-clear" data-geoclear="${id}">Reset to national</button>` : ""}</form>`;
+  },
+  // Read a change on a bar: changing a higher level clears the levels below it
+  read(form, prev, changed) {
+    const fd = new FormData(form), n = { region: fd.get("region") || "", district: fd.get("district") || "", unit: fd.get("unit") || "" };
+    if (changed === "region") { n.district = ""; n.unit = ""; }
+    if (changed === "district") { n.unit = ""; if (n.district) n.region = GEO.regionOf(n.district); }
+    return n;
+  },
+  wire(root, id, get, set, rerender) {
+    const form = root.querySelector("#" + id); if (!form) return;
+    form.addEventListener("submit", (e) => e.preventDefault());
+    form.querySelectorAll("select").forEach((s) => s.addEventListener("change", () => { set(GEO.read(form, get(), s.name)); rerender(); }));
+    const c = root.querySelector(`[data-geoclear="${id}"]`); if (c) c.addEventListener("click", () => { set({ region: "", district: "", unit: "" }); rerender(); });
+  },
+  // Group any plain district dropdown by region (Northern, Central, Southern), keeping other options.
+  groupSelects(root) {
+    (root || document).querySelectorAll("select:not([data-geo-grouped])").forEach((sel) => {
+      const opts = Array.from(sel.children).filter((o) => o.tagName === "OPTION");
+      const dist = opts.filter((o) => DISTRICTS.includes(o.value || o.textContent));
+      if (dist.length < 20) return;
+      sel.setAttribute("data-geo-grouped", "1"); const val = sel.value;
+      Object.entries(REGIONS).forEach(([r, list]) => { const g = document.createElement("optgroup"); g.label = r + " Region"; list.forEach((d) => { const o = dist.find((x) => (x.value || x.textContent) === d); if (o) g.appendChild(o); }); sel.appendChild(g); });
+      const rest = opts.filter((o) => !dist.includes(o) && o.parentNode === sel && o.value !== "" && !/^All/.test(o.textContent));
+      if (rest.length) { const g = document.createElement("optgroup"); g.label = "International"; rest.forEach((o) => g.appendChild(o)); sel.appendChild(g); }
+      sel.value = val;
+    });
+  },
+};
+// Demand forecast scoped to a region, district or post office. Products follow their district shop;
+// services are estimated as a share of the national volume (same trend) until local models are trained.
+GEO.demand = function (f) {
+  if (typeof DEMAND === "undefined") return [];
+  if (GEO.level(f) === "National") return DEMAND.rows;
+  const share = f.unit ? 1 / (DISTRICTS.length * POST_UNITS[f.district].length) : f.district ? 1 / DISTRICTS.length : REGIONS[f.region].length / DISTRICTS.length;
+  return DEMAND.rows.filter((r) => r.kind !== "Product" || GEO.match(f.unit ? { district: f.district } : f, r.district)).map((r) => {
+    if (r.kind === "Product") return r;
+    const k = (v) => Math.max(1, Math.round(v * share));
+    return { ...r, hist: r.hist.map(k), fc: r.fc.map(k), last4: k(r.last4), next4: k(r.next4), district: "est. share of national" };
+  });
+};
+GEO.withDemand = function (f, fn) {
+  if (typeof DEMAND === "undefined" || GEO.level(f) === "National") return fn();
+  const keep = { rows: DEMAND.rows, high: DEMAND.high, low: DEMAND.low }, rows = GEO.demand(f);
+  DEMAND.rows = rows;
+  DEMAND.high = (kind) => rows.filter((r) => r.demand === "High" && (!kind || r.kind === kind)).sort((x, y) => y.growth - x.growth);
+  DEMAND.low = (kind) => rows.filter((r) => r.demand === "Low" && (!kind || r.kind === kind)).sort((x, y) => x.growth - y.growth);
+  try { return fn(); } finally { Object.assign(DEMAND, keep); }
+};

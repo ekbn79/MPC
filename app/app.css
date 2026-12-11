@@ -127,3 +127,7 @@ h2 a, h2 button { font-size: 13px; font-weight: 500; background: none; border: 0
 .insbanner { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(135deg, rgba(124,92,255,.25), rgba(34,211,238,.12)); text-align: left; }
 .insbanner > span:first-child { font-size: 26px; } .insbanner div { flex: 1; } .insbanner b { display: block; } .insbanner small { color: var(--muted); font-size: 12.5px; }
 .fxc small { display: block; }
+/* Geography filter */
+.geo-bar { display: grid; grid-template-columns: 1fr; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px; margin-bottom: 12px; }
+.geo-bar select { margin: 0; } .geo-bar select:disabled { opacity: .5; } .geo-lvl { font-size: 13px; color: var(--muted); } .geo-lvl b { color: var(--ink); }
+.geo-clear { background: none; border: 0; color: var(--cyan); font-size: 13px; text-align: left; padding: 0; }

@@ -548,6 +548,16 @@ document.addEventListener("submit", async (e) => {
 const dpBaseRender = render;
 render = function () { if (S.p) { DP_CHAT_IDENTITY = S.p.email; DP.ensureFor(S.p.email, S.p.first + " " + S.p.surname, S.p.phone, S.p.district); } dpBaseRender(); };
 
+// ---------- Geography filter: national, region, district, post office (added 11 Dec 2026) ----------
+const geoBaseInsights = V.insights;
+V.insights = () => GEO.withDemand(S.geo || {}, () => geoBaseInsights().replace('<h2>📊 Demand forecast</h2>', `<h2>📊 Demand forecast</h2>${GEO.bar("geoApp", S.geo || {}, "app")}${GEO.level(S.geo) !== "National" ? `<p class="small muted">${esc(GEO.label(S.geo))}: products from the district shop; services are an estimated share of national volume.</p>` : ""}`));
+const geoBaseAgent = V.agent;
+V.agent = () => { const keep = DP.st.parcels; const g = S.geo || {}; if (GEO.level(g) === "National") return geoBaseAgent(); try { DP.st.parcels = keep.filter((p) => GEO.parcel(g, p)); return geoBaseAgent().replace("<h2>Open parcels</h2>", `<h2>Open parcels</h2>${GEO.bar("geoApp", g, "app")}`); } finally { DP.st.parcels = keep; } };
+const geoBaseRender = render;
+render = function () { geoBaseRender(); const sc = $("#screen"); GEO.groupSelects(sc); if (!S.p) return; if (S.tab === "agent" && !sc.querySelector("#geoApp")) { const h = Array.from(sc.querySelectorAll("h2")).find((x) => x.textContent === "Open parcels"); if (h) h.insertAdjacentHTML("afterend", GEO.bar("geoApp", S.geo || {}, "app")); } GEO.wire(sc, "geoApp", () => S.geo || {}, (g) => { S.geo = g; save(); }, render); GEO.groupSelects(sc); };
+const geoBaseSheet = sheet;
+sheet = function (html) { geoBaseSheet(html); GEO.groupSelects($("#sheetBody")); };
+
 render();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 }
