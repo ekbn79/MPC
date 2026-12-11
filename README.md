@@ -32,3 +32,7 @@ Static files only (HTML, CSS, JS). GitHub Pages serves the `main` branch root.
 ## E-commerce portal additions (MPC E-Commerce Platform ToR, DFIC project)
 
 Added on top of the existing prototype (`ecommerce.js`, `web-ecom.js`): choice of payment gateways (Postal Wallet, Airtel Money, TNM Mpamba, Visa/Mastercard, Natswitch bank transfer, cash on collection); an order tracking dashboard linked to delivery (`#/track`); a seller portal (`#/seller`) with export-ready (AfCFTA) listings; MANEPS public tenders and bids (`#/tenders`); a USSD *221# simulator (`#/ussd`); WhatsApp and Facebook sharing; a help chatbot that escalates to a help desk with the ToR response times (1 h / 4 h / 8 h); an audit trail with CSV, JSON and print exports; and a security and roles summary on the Admin page. The detailed FR-001 to FR-350 catalogue (Annex 1) was not in the bidding document.
+
+## Forex and predictive demand (`insights.js`, `web-insights.js`)
+
+A forex widget with buy/sell/mid MWK rates and a converter (web home, wallet and Insights pages; app home and converter sheet). Rates are indicative samples; production would read the Reserve Bank of Malawi or partner-bank feed. Predictive analysis fits a trend to 12 weeks of (mock) sales per product and service, forecasts the next 4 weeks, and flags items selling high or low with a suggested action: `#/insights` (with CSV export), summaries on Home and Admin, "What buyers want next" in the seller portal, a trending strip on district shops, and "Selling high" chips and demand badges in the app shop.

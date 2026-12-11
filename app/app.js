@@ -131,6 +131,8 @@ V.home = () => {
   <div class="actions">
     ${[["compose", "✏️", "Write"], ["share", "▦", "Share"], ["send", "↗", "Send money"], ["pay", "⚡", "Pay bills"], ["events", "🎟️", "Events"]].map(([a, i, l]) => `<button class="act" data-open="${a}"><span>${i}</span>${l}</button>`).join("")}
   </div>
+  ${typeof FX_RATES !== "undefined" ? `<h2>Forex <button data-open="fx">Convert</button></h2>
+  <div class="fxrow">${FX_RATES.slice(0, 5).map(([c, n, f, mid, ch]) => `<button class="fxc" data-open="fx"><span>${f} ${c}</span><b>${fxFmt(mid)}</b><small class="${ch > 0 ? "up" : ch < 0 ? "down" : "muted"}">${ch > 0 ? "▲" : ch < 0 ? "▼" : "–"} ${Math.abs(ch).toFixed(1)}%</small></button>`).join("")}</div>` : ""}
   <h2>Recent mail <button data-tab="mail">Open mailbox</button></h2>
   <div class="list">${recent.map((m) => `<button class="item ${m.unread ? "unread" : ""}" data-mail="${m.id}"><div class="ic">${m.reg ? "🔏" : m.tag === "Parcel" ? "📦" : "✉️"}</div><div class="tx"><b>${esc(m.from)}</b><small>${esc(m.subject)}</small></div><div class="amt small muted">${m.date}</div></button>`).join("")}</div>
   <h2>Deliveries to my address</h2>
@@ -170,8 +172,9 @@ V.shop = () => {
   return `
   <div class="top"><h1 style="margin:0">District market</h1><button class="iconbtn" data-open="cart" aria-label="Cart">🛒${n ? `<span class="pill" style="position:absolute;margin:-26px 0 0 26px;background:var(--brand);color:#fff">${n}</span>` : ""}</button></div>
   <p class="small muted" style="margin-top:-6px">28 district shops. Your money waits in escrow until you confirm delivery.</p>
+  ${typeof DEMAND !== "undefined" ? `<h2 style="margin-top:6px">🔥 Selling high <button data-open="trends">Forecast</button></h2><div class="chips">${DEMAND.high("Product").slice(0, 6).map((r) => `<button class="chip" data-add="${r.id}">${r.img} ${esc(r.name.split(",")[0])} <b class="up">+${Math.round(r.growth * 100)}%</b></button>`).join("")}</div>` : ""}
   <div class="chips">${ds.map((d) => `<button class="chip ${S.shopD === d ? "on" : ""}" data-shopd="${d}">${d === "All" ? "All districts" : "Shop " + d}</button>`).join("")}</div>
-  <div class="grid2">${list.map((p) => `<div class="tile"><div class="pi">${p.img}</div><b>${esc(p.name)}</b><small>${p.district} · ${esc(p.seller)}</small><div class="row"><b>${mwk(p.price)}</b><button class="btn sm grad" data-add="${p.id}">Add</button></div><button class="linkbtn" data-share="${esc(p.name)}">↗ Share</button></div>`).join("")}</div>
+  <div class="grid2">${list.map((p) => `<div class="tile"><div class="pi">${p.img}</div><b>${esc(p.name)}</b><small>${p.district} · ${esc(p.seller)}</small>${typeof DEMAND !== "undefined" ? (() => { const r = DEMAND.rows.find((x) => x.id === p.id); return r && r.demand === "High" ? `<span class="pill ok">🔥 High demand</span>` : r && r.demand === "Low" ? `<span class="pill">📉 Deal soon</span>` : ""; })() : ""}<div class="row"><b>${mwk(p.price)}</b><button class="btn sm grad" data-add="${p.id}">Add</button></div><button class="linkbtn" data-share="${esc(p.name)}">↗ Share</button></div>`).join("")}</div>
   ${S.orders.length ? `<h2>My orders</h2><div class="list">${S.orders.map((o) => `<button class="item" data-track="${o.id}"><div class="ic">📦</div><div class="tx"><b>${o.id} · ${mwk(o.total)}</b><small>${esc(o.status)}</small></div>${o.status.startsWith("Delivered") ? `<span class="pill ok">Done</span>` : `<span class="pill">Track ›</span>`}</button>`).join("")}</div>` : ""}`;
 };
 
@@ -223,7 +226,10 @@ V.events = () => {
 };
 
 // ---------- Sheets ----------
-function sheet(html) { $("#sheetBody").innerHTML = html; $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false"); }
+function sheet(html) {
+  $("#sheetBody").innerHTML = html; $("#sheet").classList.add("open"); $("#sheet").setAttribute("aria-hidden", "false");
+  const fx = $("#f-fx"); if (fx) { const upd = () => { const fd = new FormData(fx); $("#fxOut").textContent = fxFmt(fxConvert(+fd.get("amt") || 0, fd.get("from"), fd.get("to"))) + " " + fd.get("to"); }; fx.addEventListener("input", upd); upd(); }
+}
 function close() { $("#sheet").classList.remove("open"); $("#sheet").setAttribute("aria-hidden", "true"); }
 
 function qrSvg(text) {
@@ -420,6 +426,16 @@ SH.seat = () => `<h3>Book a learning centre seat</h3><form id="f-seat"><label>Ce
   <label>Purpose<select name="p"><option>Online course</option><option>Online exam</option><option>Job applications</option></select></label><br><button class="btn grad">Book seat (MWK 500)</button></form>`;
 SH.help = () => `<h3>💬 MPS Help</h3><div class="list" id="hlog" style="padding:10px;max-height:280px;overflow-y:auto"><div class="small">Hello ${esc(S.p.first)}! Ask about orders, tracking, payments, refunds, selling or tenders. Say "help desk" to reach a person.</div></div>
   <form id="f-help" style="display:flex;gap:8px;margin-top:10px"><input name="q" placeholder="Type a question" autocomplete="off"><button class="btn sm grad">Send</button></form>`;
+SH.fx = () => `<h3>💱 Forex rates (MWK)</h3><p class="small muted">${FX_ASOF}. Indicative, for remittances, cross-border parcels and export pricing.</p>
+  <form id="f-fx" class="grid2" style="align-items:end"><label style="grid-column:1/-1">Amount<input name="amt" type="number" min="0" step="any" value="100" inputmode="decimal"></label>
+  <label>From<select name="from">${["MWK", ...FX_RATES.map((r) => r[0])].map((c) => `<option ${c === "USD" ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+  <label>To<select name="to">${["MWK", ...FX_RATES.map((r) => r[0])].map((c) => `<option ${c === "MWK" ? "selected" : ""}>${c}</option>`).join("")}</select></label></form>
+  <div class="big-amt" id="fxOut"></div>
+  <div class="list">${FX_RATES.map(([c, n, f, mid, ch]) => `<div class="item"><div class="ic">${f}</div><div class="tx"><b>${c}</b><small>${n} · buy ${fxFmt(mid * (1 - FX_SPREAD))} · sell ${fxFmt(mid * (1 + FX_SPREAD))}</small></div><div class="amt">${fxFmt(mid)}<small class="${ch > 0 ? "up" : ch < 0 ? "down" : "muted"}">${ch > 0 ? "▲" : ch < 0 ? "▼" : "–"} ${Math.abs(ch).toFixed(1)}%</small></div></div>`).join("")}</div>`;
+SH.trends = () => `<h3>📈 What's selling (next 4 weeks)</h3><p class="small muted">Forecast from 12 weeks of sales across all district shops and post office services.</p>
+  <h2>Selling high</h2><div class="list">${DEMAND.high().slice(0, 6).map(trendRow).join("")}</div>
+  <h2>Selling low</h2><div class="list">${DEMAND.low().slice(0, 5).map(trendRow).join("")}</div>`;
+const trendRow = (r) => `<div class="item"><div class="ic">${r.img || "🛎️"}</div><div class="tx"><b>${esc(r.name)}</b><small>${r.kind}${r.district ? " · " + r.district : ""} · ${r.conf}% confidence</small></div><div class="amt ${r.growth > 0 ? "up" : "down"}">${sparkSvg(r.hist, r.fc, 70, 22)}<small>${r.growth > 0 ? "+" : ""}${Math.round(r.growth * 100)}%</small></div></div>`;
 SH.compose = () => `<h3>New message</h3><form id="f-mail"><label>From</label><div class="mono small">${esc(S.p.email)}</div>
   <label>To<input name="to" required value="info@mra.gov.mw"></label><label>Subject<input name="subject" required value="Question about my TPIN"></label><label>Message<textarea name="body" rows="5">Hello,\n\n</textarea></label>
   <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" name="reg" style="width:auto"> Send as registered mail with proof of delivery (MWK 500)</label><br><button class="btn grad">Send</button></form>`;
