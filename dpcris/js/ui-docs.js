@@ -167,7 +167,7 @@
   ];
   PAGES.trace = () => {
     const c = { Met: 0, Partly: 0, Gap: 0 }; R.forEach((r) => c[r[3]]++);
-    let ref = null; try { ref = E.referenceCheck(); } catch (e) { /* engine may not expose */ }
+    let ref = null; try { ref = E.referenceCheck().rows; } catch (e) { /* engine may not expose */ }
     return `<h1>Requirements matrix</h1><p class="mut">Every functional requirement in MACRA's Terms of Reference (Layers 1 to 5 and cross-cutting X-01 to X-10), the screen that shows it and the acceptance evidence. The ToR has no P3-05 or P3-08.</p>
       <div class="grid g4">${UI.kpi("Requirements", R.length)}${UI.kpi("Met in prototype", c.Met, "", "ok")}${UI.kpi("Partly (simulated)", c.Partly, "", "warn")}${UI.kpi("Gap", c.Gap, "", "bad")}</div>
       ${ref ? `<div class="card"><h3>Reference check against MACRA's calculated sheets</h3>${table([["MACRA sheet", (r) => esc(r[0])], ["Matching rows", (r) => `${r[1]} of ${r[2]}`], ["Result", (r) => U.badge(r[1] === r[2] ? "Exact match" : "Differs", r[1] === r[2] ? "ok" : "bad")]], ref)}</div>` : ""}
