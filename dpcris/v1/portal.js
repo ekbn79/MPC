@@ -52,7 +52,7 @@ const pages = {
     return `<section class="hero dpc-hero"><div><p class="eyebrow">Response to MACRA/ICT4D/DPCRIS/2026/12/01 · Malawi Postal Services</p>
       <h1>One regulatory view of every parcel, from counter to collection</h1>
       <p class="lead">A working prototype of the Digital Postal and Courier Regulatory Information System across all five layers. Agents capture parcels even offline, operators send the Minimum Parcel Data Set through a versioned API, consumers track safely after an identity check, and MACRA officers see compliance and service standards for every licensed operator, with explainable alerts.</p>
-      <div class="row"><a class="btn primary" href="#/guide">Start the demo</a><a class="btn" href="#/command">Command centre</a><a class="btn" href="#/capture">Agent app</a><a class="btn" href="../app/">📱 Consumer app</a></div></div>
+      <div class="row"><a class="btn primary" href="#/guide">Start the demo</a><a class="btn" href="#/command">Command centre</a><a class="btn" href="#/capture">Agent app</a><a class="btn" href="../../app/">📱 Consumer app</a></div></div>
       <div class="grid two dpc-stats">${kpi("Operators", DP_OPERATORS.length, "1 public, 4 sample couriers")}${kpi("Parcels", P.length, "Minimum Parcel Data Set")}${kpi("Open alerts", A.length, A.filter((a) => a.sev === "Serious").length + " escalated")}${kpi("Audit entries", DP.st.audit.length, DP.verifyAudit().ok ? "hash chain intact" : "chain broken")}</div></section>
     <h2 class="section-title">Five layers, one data set</h2>
     <div class="dpc-arch">${Object.entries(DPC_LAYERS).reverse().map(([k, L]) => `<a class="dpc-arch-l" href="#/${k}"><span class="dpc-n">Layer ${L.n}</span><b>${L.name}</b><small>${L.req[0]}</small><span class="dpc-f">${L.fns.map((n) => "F" + n).join(" · ")}</span></a>`).join("")}
@@ -74,7 +74,7 @@ const pages = {
       <p class="small muted">Try <a href="#/consumer/MW482100731">MW482100731</a> (MPC) or <a href="#/consumer/LKX482101444">LKX482101444</a> (courier). The demo code appears on screen in place of an SMS.</p></div>
       <div><h2 class="section-title">Help chatbot</h2><div class="card dpc-chat"><div id="dpcLog" class="dpc-log"><div class="bot">Moni! Hello! Ask about a parcel by its number. I check it's you before I share details. Ndingathe kuyankha mu Chichewa.</div></div>
       <form id="dpcChat" class="row"><input name="q" placeholder="Where is LKX482101444?" autocomplete="off" style="flex:1;margin:0"><button class="btn primary">Send</button></form></div>
-      <div class="card"><h3>📱 Consumer app</h3><p class="small">The MPS Wallet Android app shows the same parcels under Home → My parcels and alerts, with notice preferences, complaints with photos and ratings. Its wallet address is the identity check. iOS: planned.</p><div class="row"><a class="btn small primary" href="../app/">Open the app</a><a class="btn small" href="https://github.com/ekbn79/MPC/releases/download/apk-latest/MPS-Wallet-prototype.apk">Download APK</a></div></div></div></div>`;
+      <div class="card"><h3>📱 Consumer app</h3><p class="small">The MPS Wallet Android app shows the same parcels under Home → My parcels and alerts, with notice preferences, complaints with photos and ratings. Its wallet address is the identity check. iOS: planned.</p><div class="row"><a class="btn small primary" href="../../app/">Open the app</a><a class="btn small" href="https://github.com/ekbn79/MPC/releases/download/apk-latest/MPS-Wallet-prototype.apk">Download APK</a></div></div></div></div>`;
   },
   security() { return `<div class="dpc-layer"><span class="dpc-n">All layers</span><h1>Security and privacy baseline</h1><p class="lead">The controls the call scores at 20%, working in the prototype, with the production design for the rest. Officers and operator admins sign in with a second factor.</p></div>` + views.regulator("security").replace(/<h1>DPCRIS command centre<\/h1>\s*<p class="lead">[\s\S]*?<\/p>/, "").replace(/<div class="row dp-tabs"[\s\S]*?<\/div>/, ""); },
   regulator(t) { const m = { overview: "command", alerts: "command", complaints: "command", parcels: "engine", compliance: "engine", standards: "engine", feed: "bridge", licences: "bridge", security: "security" }; const k = m[t || "overview"]; setTimeout(() => { location.hash = k === "security" ? "#/security" : "#/" + k + "/" + (t || "overview"); }); return ""; },
@@ -96,7 +96,7 @@ const pages = {
       ["Chatbot", "#/consumer", "Ask 'Where is LKX482101444?', give the code; then 'Moni, phukusi langa MW482100731 lili kuti?'"],
       ["Complaints export", "#/command/complaints", "Export complaints with SHA-256 evidence fingerprints."],
       ["Security", "#/security", "Verify chain → Simulate tampering → Verify (broken at #3) → Undo. Run the retention job."],
-      ["Mobile", "../app/", "In the MPS Wallet app: Home → My parcels and alerts, and Agent mode."],
+      ["Mobile", "../../app/", "In the MPS Wallet app: Home → My parcels and alerts, and Agent mode."],
     ].map(([t, h, d]) => `<li><a href="${h}"><b>${t}</b></a> · ${d}</li>`).join("")}</ol>
     <h2 class="section-title">Function to screen</h2>${dpcFuncTable()}
     <h2 class="section-title">Deliverables in the call</h2><div class="table-wrap"><table><thead><tr><th>Deliverable</th><th>Status in this prototype</th></tr></thead><tbody>${[
