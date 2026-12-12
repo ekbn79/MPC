@@ -38,7 +38,7 @@ const FIELD = (() => {
   const offlineTariff = (d, service, w, at) => (d.tariffs || []).filter((t) => t.service_type === service && w > t.weight_min_exclusive_kg && w <= t.weight_max_inclusive_kg && t.effective_from <= at && (!t.effective_to || t.effective_to >= at)).sort((a, b) => b.version - a.version)[0];
 
   // ---------- screens ----------
-  const TABS = [["home", "Home"], ["new", "Register"], ["scan", "Scan"], ["mine", "My records"], ["sync", "Sync"]];
+  const TABS = [["home", "Home"], ["new", "Register"], ["scan", "Scan"], ["mine", "My records"], ["sync", "Sync"], ["unit", "Unit"]];
   PAGES.capture = (tab = "home", arg) => {
     const s = DB.session("agent");
     if (s && !agent()) DB.setSession("agent", null);
@@ -71,6 +71,7 @@ const FIELD = (() => {
     if (tab === "parcel") return head + parcelView(u, d, decodeURIComponent(arg || ""));
     if (tab === "mine") return head + mineView(u, d, decodeURIComponent(arg || ""));
     if (tab === "sync") return head + syncView(u, d);
+    if (tab === "unit") return head + unitView(u);
     return head;
   }
   const help = (t, body) => `<details class="help"><summary>❓ Help: ${esc(t)}</summary><p>${body}</p></details>`;
@@ -108,7 +109,7 @@ const FIELD = (() => {
     d.seq = (d.seq || 0) + 1;
     let pid; do { pid = "F" + String(+u.user_id.replace(/\D/g, "")).padStart(2, "0") + String(d.seq).padStart(4, "0"); if (DB.get("Parcels", pid) || mem.payloads[pid]) d.seq++; else break; } while (true);
     const dest = f.dest.value, b = DB.all("Branches").find((x) => x.operator_id === u.operator_id && x.district === dest);
-    const rec = { parcel_id: pid, operator_id: u.operator_id, agent_user_id: u.user_id, branch_id: u.branch_id, service_type: f.service.value, chargeable_weight_kg: +f.weight.value, actual_weight_kg: +f.weight.value, pieces: +f.pieces.value || 1, origin_district: f.origin.value, destination_district: dest, collection_point: b ? `${b.branch_name} (${b.district})` : `${dest} collection point`, charge_mwk: f.charge.value === "" ? "" : +f.charge.value, registered_at: DB.nowIso(), sender: c("s"), receiver: c("r"), captured_offline: !d.online, collection_code: U.code6() };
+    const rec = { parcel_id: pid, operator_id: u.operator_id, agent_user_id: u.user_id, branch_id: u.branch_id, service_type: f.service.value, chargeable_weight_kg: +f.weight.value, actual_weight_kg: +f.weight.value, pieces: +f.pieces.value || 1, origin_district: f.origin.value, destination_district: dest, collection_point: b ? `${b.branch_name} (${b.district})` : `${dest} collection point`, charge_mwk: f.charge.value === "" ? "" : +f.charge.value, registered_at: DB.nowIso(), qr_value: "QR:" + pid, sender: c("s"), receiver: c("r"), captured_offline: !d.online, collection_code: U.code6() };
     const errs = E.validateParcel(rec, { operator_id: u.operator_id, requireContacts: true });
     if (errs.length) { document.getElementById("fErr").innerHTML = errs.map((e) => "• " + esc(e[1])).join("<br>"); d.seq--; putDev(u.user_id, d); return; }
     putDev(u.user_id, d);
@@ -119,7 +120,7 @@ const FIELD = (() => {
   };
   async function enqueue(u, kind, ref, payload) {
     const d = dev(u.user_id), qid = "Q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-    d.meta.push({ qid, kind, ref, label: kind === "parcel" ? "New parcel" : payload.status, status: "Waiting", attempts: 0, created: DB.nowIso(), last_error: null });
+    d.meta.push({ qid, kind, ref, label: kind === "parcel" ? "New parcel" : payload.status, status: "Waiting", attempts: 0, created: DB.nowIso(), last_error: null, unitScan: kind === "event" && /:In transit:/.test(payload.idempotency_key || "") ? payload.branch_id : null });
     putDev(u.user_id, d); mem.payloads[qid] = payload; await persist();
     if (d.online) setTimeout(() => sync(u.user_id), 300);
   }
@@ -127,6 +128,7 @@ const FIELD = (() => {
     const c = mem.cache[pid] || {};
     return `<div class="label"><div class="sm"><b>${esc(E.opName(u.operator_id))}</b></div>${U.qrSvg("QR:" + pid, 5)}<div style="font-size:20px;font-weight:700;letter-spacing:1px">${esc(pid)}</div><div class="sm">${esc(c.origin)} → ${esc(c.dest)} · ${esc(c.service)}</div><div class="xs mut">Registered ${U.cat(c.registered_at)}</div></div>
       <p class="sm okc">Saved${dev(u.user_id).online ? " and queued for upload." : " on the phone. It will upload when the network returns."}</p>
+      <div class="banner sm"><b>Attach this QR label to the item now.</b> It is scanned at every service unit on the way. Each scan updates the sender, the receiver and your unit (the sending unit).</div>
       <div class="row"><button class="btn p" data-act="fPrint">Print label / receipt</button><a class="btn" href="#/capture/parcel/${pid}">Open parcel</a><a class="btn" href="#/capture/new">Next parcel</a></div>`;
   }
   ACT.fPrint = () => window.print();
@@ -137,7 +139,9 @@ const FIELD = (() => {
       <form data-form="fScan" style="margin-top:10px"><label>Or type the parcel ID</label><input name="code" placeholder="e.g. P0001 or F010001"><button class="btn big">Open</button></form>
       <p class="xs mut">Parcels in this phone's offline cache: ${Object.keys(mem.cache).length}</p>`;
   }
-  const openCode = (raw) => { const pid = String(raw || "").replace(/^QR:/i, "").trim().toUpperCase(); if (!pid) return; location.hash = "#/capture/parcel/" + encodeURIComponent(pid); };
+  const openCode = (raw) => { const isQr = /^QR:/i.test(String(raw || "")); const pid = String(raw || "").replace(/^QR:/i, "").trim().toUpperCase(); if (!pid) return; lastScan = { pid, how: isQr ? "QR scan" : "Typed ID", at: Date.now() }; location.hash = "#/capture/parcel/" + encodeURIComponent(pid); };
+  let lastScan = null;
+  const scanHow = (pid) => (lastScan && lastScan.pid === pid && Date.now() - lastScan.at < 10 * 60e3 ? lastScan.how : "Opened from list");
   FORM.fScan = (f) => openCode(f.code.value);
   ACT.fImg = async (el) => { const file = el.files[0]; if (!file) return; const t0 = performance.now(); const r = await U.decodeImage(file); if (!r) return toast("No QR code found in the photo."); toast(`Scanned ${esc(r)} in ${Math.round(performance.now() - t0)} ms`); openCode(r); };
   ACT.fCam = async () => {
@@ -176,23 +180,26 @@ const FIELD = (() => {
     const queued = d.meta.filter((m) => m.ref === pid && m.status !== "Uploaded");
     return `<h3>${esc(pid)}</h3><div class="sm">${esc((p || {}).origin_district || c.origin)} → ${esc((p || {}).destination_district || c.dest)} · ${esc((p || {}).service_type || c.service)} · Receiver: ${esc(c ? c.receiver : (E.contact(p.receiver_contact_id) || {}).name || "")}</div>
       <p>Status: <b>${esc(st)}</b>${queued.length ? ` <span class="b warn">${queued.length} change(s) waiting to upload</span>` : ""}</p>
+      <div class="banner sm">You are at <b>${esc(E.unitName(u.branch_id) || "your unit")}</b>. Recording a scan here updates the sender, the receiver and the sending unit.</div>
       ${next && next !== "Collected" ? `<button class="btn p big" data-act="fEv" data-pid="${pid}" data-st="${next}">Record: ${next}</button>` : ""}
+      ${(st === "Dispatched" || st === "In transit") && !(p && E.events(pid).some((e) => e.branch_id === u.branch_id && e.status === "In transit")) && !d.meta.some((m) => m.ref === pid && m.unitScan === u.branch_id) ? `<button class="btn big" data-act="fEv" data-pid="${pid}" data-st="In transit" data-unit="1">Scanned passing through this unit (in transit)</button>` : ""}
       ${next === "Collected" || st === "Arrived at collection point" ? `<form data-form="fCollect" data-pid="${pid}" class="card" style="padding:8px"><b>Record collection</b>${help("Recording a collection", "Check the collector's ID. Type their full name and the collection code the receiver got in their arrival alert. If they have no code, tick ID checked and write the ID type.")}
         <label>Collector's full name *</label><input name="who" required><label>Collection code from the alert</label><input name="code" inputmode="numeric" maxlength="6"><label><input type="checkbox" name="idok" style="width:auto"> ID document checked instead (write ID type below)</label><input name="idtype" placeholder="e.g. National ID"><button class="btn p big">Record: Collected</button></form>` : ""}
       ${!E.CLOSED.includes(st) ? `<details><summary>Exception: failed delivery, return or cancellation</summary><form data-form="fExc" data-pid="${pid}"><label>What happened</label><select name="st">${opts(E.EXC)}</select><label>Reason *</label><input name="reason" required placeholder="e.g. Receiver not at address"><label>Authorised by (cancellations)</label><input name="auth" placeholder="Supervisor name"><button class="btn d big">Record exception</button></form></details>` : ""}
       ${evs.length ? `<details><summary>Correct the last event</summary><form data-form="fFix" data-pid="${pid}"><p class="xs">History is never deleted. A correction is added on top and points to the original.</p><label>Correct status to</label><select name="st">${opts(E.STATUSES)}</select><label>Reason *</label><input name="reason" required><button class="btn big">Add correction</button></form></details>` : ""}
-      <h3 style="margin-top:12px">History</h3><div class="tl">${evs.map((e) => `<div class="sm"><b>${esc(e.status)}</b>${e.correction_of ? " (correction)" : ""} · ${U.cat(e.occurred_at)} · ${esc(e.district || "")}${e.collector_name ? " · " + esc(e.collector_name) : ""}${e.reason ? " · " + esc(e.reason) : ""}${e.out_of_order ? ' <span class="b warn">late upload, re-ordered</span>' : ""}</div>`).join("")}${queued.map((m) => `<div class="sm mut"><b>${esc(m.label)}</b> · waiting to upload</div>`).join("")}</div>`;
+      <h3 style="margin-top:12px">History</h3><div class="tl">${evs.map((e) => `<div class="sm"><b>${esc(e.status)}</b>${e.correction_of ? " (correction)" : ""} · ${U.cat(e.occurred_at)} · ${esc(E.unitName(e.branch_id) || e.district || "")}${e.scan ? " · " + esc(e.scan) : ""}${e.collector_name ? " · " + esc(e.collector_name) : ""}${e.reason ? " · " + esc(e.reason) : ""}${e.out_of_order ? ' <span class="b warn">late upload, re-ordered</span>' : ""}</div>`).join("")}${queued.map((m) => `<div class="sm mut"><b>${esc(m.label)}</b> · waiting to upload</div>`).join("")}</div>`;
   }
   async function addEvent(u, pid, ev) {
     const d = dev(u.user_id), b = E.branch(u.branch_id) || {};
-    const payload = { parcel_id: pid, status: ev.status, occurred_at: DB.nowIso(), user_id: u.user_id, district: ev.district || b.district, collector_name: ev.collector_name || null, reason: ev.reason || null, proof: ev.proof || null, correction_of: ev.correction_of || null, idempotency_key: ev.idem || `${pid}:${ev.status}` };
+    const payload = { parcel_id: pid, status: ev.status, occurred_at: DB.nowIso(), user_id: u.user_id, district: ev.district || b.district, collector_name: ev.collector_name || null, reason: ev.reason || null, proof: ev.proof || null, correction_of: ev.correction_of || null, idempotency_key: ev.idem || `${pid}:${ev.status}`, branch_id: u.branch_id, scan: scanHow(pid) };
     await enqueue(u, "event", pid, payload);
     if (mem.cache[pid]) mem.cache[pid].status = ev.status;
     await persist();
     toast(`${esc(ev.status)} recorded for ${esc(pid)}${d.online ? "" : " (saved offline)"}`);
     render();
   }
-  ACT.fEv = (el) => { const u = agent(); const st = el.dataset.st; const pid = el.dataset.pid; const ev = { status: st }; if (st === "Arrived at collection point") { const p = DB.get("Parcels", pid); ev.district = p ? p.destination_district : (mem.cache[pid] || {}).dest; } if (st === "In transit") { const p = DB.get("Parcels", pid); ev.district = p ? p.origin_district : undefined; } return addEvent(u, pid, ev); };
+  ACT.fEv = (el) => { const u = agent(); const st = el.dataset.st; const pid = el.dataset.pid; const ev = { status: st };
+    if (el.dataset.unit) { const b = E.branch(u.branch_id) || {}; return addEvent(u, pid, { status: "In transit", district: b.district, idem: `${pid}:In transit:${u.branch_id}`, unitScan: u.branch_id }); } if (st === "Arrived at collection point") { const p = DB.get("Parcels", pid); ev.district = p ? p.destination_district : (mem.cache[pid] || {}).dest; } if (st === "In transit") { const p = DB.get("Parcels", pid); ev.district = p ? p.origin_district : undefined; } return addEvent(u, pid, ev); };
   FORM.fCollect = (f) => {
     const u = agent(), pid = f.dataset.pid, p = DB.get("Parcels", pid), c = mem.cache[pid] || {};
     const expect = (p && p.collection_code) || c.code;
@@ -212,6 +219,11 @@ const FIELD = (() => {
       ${rows.map((c) => `<a href="#/capture/parcel/${c.parcel_id}" style="display:block;text-decoration:none;color:inherit;border-bottom:1px solid var(--line);padding:6px 0"><b>${esc(c.parcel_id)}</b> · ${esc(localStatus(c.parcel_id))}<div class="xs mut">${esc(c.receiver)} · ${esc(c.origin)} → ${esc(c.dest)} · ${U.cat(c.registered_at)}</div></a>`).join("") || '<p class="mut sm">No records.</p>'}`;
   }
   FORM.fMine = (f) => { location.hash = "#/capture/mine/" + encodeURIComponent(f.q.value); };
+  function unitView(u) {
+    const rows = DB.all("Notifications").filter((n) => n.recipient_id === u.branch_id).slice(-25).reverse();
+    return `<h3>Unit inbox · ${esc(E.unitName(u.branch_id) || u.branch_id)}</h3>${help("Unit inbox", "Parcels sent from this unit are scanned at every service unit on the way. Each scan made elsewhere appears here, so the sending unit always knows where its parcels are.")}
+      ${rows.length ? rows.map((n) => `<div class="card" style="padding:8px;margin:6px 0"><div class="xs mut">${U.cat(n.created_at)} · ${esc(n.parcel_id || "")}</div><div class="sm">${esc(n.message || n.event_type)}</div></div>`).join("") : '<p class="sm mut">No scans from other units yet. Updates appear here when parcels sent from this unit are scanned elsewhere.</p>'}`;
+  }
   function syncView(u, d) {
     return `<h3>Sync status</h3>${help("If a sync fails", "Do nothing: failed uploads retry by themselves, in order, every few seconds. If items stay Failed for long, check the network, then press Sync now. Nothing is lost and nothing is sent twice.")}
       <div class="row"><button class="btn p" data-act="fSync">Sync now</button><button class="btn" data-act="fFault">${d.fault ? "Server errors on (" + d.fault + ")" : "Simulate 2 server errors"}</button><button class="btn" data-act="fReplay">Resend last upload</button></div>

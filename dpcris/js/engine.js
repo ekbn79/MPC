@@ -249,6 +249,24 @@ const E = (() => {
     }
   }
 
+  // Each QR scan at a service unit updates the sender, the receiver and the sending (origin) unit.
+  const unitName = (bid) => { const b = bid && branch(bid); return b ? `${b.branch_name} (${b.district})` : null; };
+  function scanNotice(p, ev, unitOnly) {
+    const where = unitName(ev.branch_id) || ev.district || "a service unit", at = ev.occurred_at || DB.nowIso();
+    const msg = ev.status === "Registered"
+      ? `${opName(p.operator_id)}: parcel ${p.parcel_id} registered at ${where}, ${p.origin_district} to ${p.destination_district}. Track it with this ID; you will get an update at every scan.`
+      : `${opName(p.operator_id)}: parcel ${p.parcel_id} scanned at ${where}: ${ev.status}${ev.reason ? " (" + ev.reason + ")" : ""}, ${U.cat(at)}.`;
+    const dk = (who, ch) => `SCAN:${ev.event_id}:${who}:${ch}`;
+    if (!unitOnly) for (const [role, cid] of [["Sender", p.sender_contact_id], ["Receiver", p.receiver_contact_id]]) {
+      if (!cid) continue;
+      const ck = consentOk(cid, p.parcel_id, at), ch = (ck.c && ck.c.preferred_channel) || "SMS";
+      notify({ event_type: "Scan update: " + ev.status, operator_id: p.operator_id, parcel_id: p.parcel_id, recipient_id: cid, channel: ch, consent_id: ck.c && ck.c.consent_id, message: msg, suppressed: !ck.ok, dedupe: dk(cid, ch) });
+      if (ck.ok) notify({ event_type: "Scan update: " + ev.status, operator_id: p.operator_id, parcel_id: p.parcel_id, recipient_id: cid, channel: "In-app", consent_id: ck.c.consent_id, message: msg, dedupe: dk(cid, "In-app") });
+    }
+    // The sending unit hears about scans made elsewhere (its own scans are already on its screen).
+    if (p.branch_id && p.branch_id !== ev.branch_id) notify({ event_type: "Unit update: " + ev.status, operator_id: p.operator_id, parcel_id: p.parcel_id, recipient_id: p.branch_id, channel: "Unit inbox", message: `Sent from your unit: ${msg}`, dedupe: dk(p.branch_id, "Unit inbox") });
+  }
+
   // ---------- alerts, AI traces and escalation (Layer 5) ----------
   function raiseAlert(a) {
     const key = "A:" + a.alert_type + ":" + (a.parcel_id || a.complaint_id || a.operator_id);
@@ -432,7 +450,8 @@ const E = (() => {
     if (r.sender) {
       for (const [who, cid] of [["sender", sc], ["receiver", rc]]) DB.insert("Consents", { consent_id: DB.nextId("Consents", "CNS"), contact_id: cid, parcel_id: p.parcel_id, consented: !!r[who].consent, purpose: "Service updates", preferred_channel: r[who].channel || "SMS", recorded_at: r.registered_at, withdrawn_at: null });
     }
-    insertEvent({ parcel_id: p.parcel_id, operator_id: p.operator_id, status: "Registered", occurred_at: r.registered_at, user_id: r.agent_user_id || null, district: r.origin_district, source: ctx.source, idempotency_key: ik });
+    const regEv = insertEvent({ parcel_id: p.parcel_id, operator_id: p.operator_id, status: "Registered", occurred_at: r.registered_at, user_id: r.agent_user_id || null, district: r.origin_district, source: ctx.source, idempotency_key: ik, branch_id: r.branch_id || null, scan: r.qr_value ? "QR label issued" : null });
+    if (r.sender) scanNotice(p, regEv);
     const t = tariffCheck(p);
     if (t.mismatch) {
       DB.insert("Exceptions", { exception_id: DB.nextId("Exceptions", "EX"), operator_id: p.operator_id, parcel_id: p.parcel_id, exception_type: "Tariff mismatch", variance: t.variance, unit: "MWK", status: "Open", owner_user_id: "OFF001", detected_at: DB.nowIso(), rule_id: "RULE_TARIFF", reason: t.reason });
@@ -447,7 +466,7 @@ const E = (() => {
     return id;
   }
   function insertEvent(e) {
-    const row = { event_id: DB.nextId("Parcel_Events", "EV"), parcel_id: e.parcel_id, operator_id: e.operator_id, status: e.status, occurred_at: e.occurred_at, user_id: e.user_id || null, district: e.district || null, collector_name: e.collector_name || null, reason: e.reason || null, source: e.source || "DPCRIS", received_at: DB.nowIso(), idempotency_key: e.idempotency_key, correction_of: e.correction_of || null, proof: e.proof || null, out_of_order: !!e.out_of_order };
+    const row = { event_id: DB.nextId("Parcel_Events", "EV"), parcel_id: e.parcel_id, operator_id: e.operator_id, status: e.status, occurred_at: e.occurred_at, user_id: e.user_id || null, district: e.district || null, collector_name: e.collector_name || null, reason: e.reason || null, source: e.source || "DPCRIS", received_at: DB.nowIso(), idempotency_key: e.idempotency_key, correction_of: e.correction_of || null, proof: e.proof || null, out_of_order: !!e.out_of_order, branch_id: e.branch_id || null, scan: e.scan || null };
     DB.insert("Parcel_Events", row);
     return row;
   }
@@ -467,7 +486,7 @@ const E = (() => {
     const evs = events(p.parcel_id);
     const last = evs[evs.length - 1];
     const ooo = last && e.occurred_at < last.occurred_at;
-    insertEvent({ ...e, operator_id: p.operator_id, source: ctx.source, idempotency_key: ik, out_of_order: ooo });
+    const evRow = insertEvent({ ...e, operator_id: p.operator_id, source: ctx.source, idempotency_key: ik, out_of_order: ooo });
     // Current status = latest event by time (late-arriving offline events keep the right order).
     const all = events(p.parcel_id).filter((x) => !x.superseded);
     const cur = all[all.length - 1];
@@ -478,7 +497,8 @@ const E = (() => {
     if (e.status === "Arrived at collection point" || e.status === "Collected") {
       DB.st.events.push({ event_id: "EVT" + DB.st.events.length, type: "parcel." + e.status, entity: p.parcel_id, at: DB.nowIso(), to: ["Layer 4", "Layer 5"] });
       parcelNotice({ ...p, ...f }, e.status);
-    }
+      scanNotice({ ...p, ...f }, evRow, true);
+    } else if (!e.correction_of) scanNotice({ ...p, ...f }, evRow);
     // A scan closes any open AI trace for the parcel and records the outcome.
     for (const t of DB.all("Traces").filter((t) => t.parcel_id === p.parcel_id && t.status === "Open")) DB.patch("Traces", t.trace_id, { status: "Closed by scan", closed_at: DB.nowIso(), reply: (t.reply ? t.reply + " · " : "") + `Scan received: ${e.status} ${U.cat(e.occurred_at)}` });
     DB.appendAudit({ actor: ctx.actor, role: ctx.role, operator_id: p.operator_id, action: "Status event: " + e.status, entity_type: "Parcel", entity_id: p.parcel_id, reason: ctx.source });
@@ -772,5 +792,5 @@ const E = (() => {
     return rows;
   }
 
-  return { LIFE, EXC, CLOSED, STATUSES, DISTRICTS, REGION, regionOf, alertLabel, OFFICERS, op, opName, licenceOf, contact, events, consentFor, branch, collectionPoint, tariffFor, tariffCheck, standardFor, delay, missingSteps, uncollectedHours, parcelRisk, operatorRisk, feeRows, revenueRows, filterParcels, kpis, kpiByOperator, onTimeRate, referenceCheck, consentOk, notify, retryPending, parcelNotice, raiseAlert, aiLog, aiTrace, traceReply, override, alertAction, scan, validateParcel, ingestParcel, ingestEvent, FORMAT_A, FORMAT_B, issueKey, revokeKey, api, importRows, importDeclarations, importPayments, job, mockLic, mockEdit, licSync, complaintNew, complaintAct, complaintHist, rate, satisfaction, setConsent, runRetention, correctiveRows, licenceActivity, evidence, can, canRead, readParcel, runAccessTests, publicParcel, feedSeen };
+  return { unitName, scanNotice, LIFE, EXC, CLOSED, STATUSES, DISTRICTS, REGION, regionOf, alertLabel, OFFICERS, op, opName, licenceOf, contact, events, consentFor, branch, collectionPoint, tariffFor, tariffCheck, standardFor, delay, missingSteps, uncollectedHours, parcelRisk, operatorRisk, feeRows, revenueRows, filterParcels, kpis, kpiByOperator, onTimeRate, referenceCheck, consentOk, notify, retryPending, parcelNotice, raiseAlert, aiLog, aiTrace, traceReply, override, alertAction, scan, validateParcel, ingestParcel, ingestEvent, FORMAT_A, FORMAT_B, issueKey, revokeKey, api, importRows, importDeclarations, importPayments, job, mockLic, mockEdit, licSync, complaintNew, complaintAct, complaintHist, rate, satisfaction, setConsent, runRetention, correctiveRows, licenceActivity, evidence, can, canRead, readParcel, runAccessTests, publicParcel, feedSeen };
 })();

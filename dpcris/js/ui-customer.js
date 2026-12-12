@@ -85,7 +85,7 @@ const CUST = (() => {
     return `<h3>${esc(pid)}</h3><p class="sm">${esc(E.opName(q.operator_id))} · ${esc(q.service_type)} · You are the <b>${role.toLowerCase()}</b></p>
       <div class="card" style="padding:8px"><div><b>${esc(q.current_status)}</b> ${UI.stateBadge(d.state)}</div><div class="sm">Expected by ${U.cat(q.promised_at)}</div><div class="sm">Collect at: ${esc(E.collectionPoint(q))}</div><div class="sm">Charge: ${U.mwk(q.charge_mwk)}</div></div>
       <p class="xs mut">${role === "Sender" ? "Receiver" : "Sender"}: ${esc(other.name || "—")} · ${esc(U.maskPhone(other.phone_token))} · ${esc(U.maskEmail(other.email))}</p>
-      <div class="tl">${evs.map((e) => `<div class="sm"><b>${esc(e.status)}</b> · ${U.cat(e.occurred_at)} · ${esc(e.district || "")}</div>`).join("")}</div>
+      <div class="tl">${evs.map((e) => `<div class="sm"><b>${esc(e.status)}</b> · ${U.cat(e.occurred_at)} · ${esc(E.unitName(e.branch_id) || e.district || "")}</div>`).join("")}</div>
       <div class="sm">Alerts for this parcel: ${cons && cons.consented && !cons.withdrawn_at ? `on (${esc(cons.preferred_channel)})` : "off"} · <a href="#/customer/consent">change</a></div>
       ${q.current_status === "Collected" ? (sat ? `<p class="sm okc">Thank you: you rated delivery ${sat.rating_1_to_5}/5.</p>` : `<form data-form="cRate" data-pid="${pid}" data-type="Delivery" class="card" style="padding:8px"><b>Rate this delivery</b><select name="rating">${[5, 4, 3, 2, 1].map((n) => `<option>${n}</option>`).join("")}</select><input name="fb" placeholder="Comment (optional)"><button class="btn p">Send rating</button></form>`) : ""}
       <a class="btn big" href="#/customer/cases/new-${pid}" style="text-align:center">Make a complaint about this parcel</a>`;

@@ -89,7 +89,7 @@
     const ps = DB.all("Parcels").filter((p) => p.operator_id === op).slice(-15).reverse();
     const traces = DB.all("Traces").filter((t) => t.operator_id === op);
     const comps = DB.all("Complaints").filter((c) => c.operator_id === op && c.status !== "Closed");
-    const msgs = DB.all("Notifications").filter((n) => n.recipient_id === op).slice(-12).reverse();
+    const units = DB.all("Branches").filter((b) => b.operator_id === op).map((b) => b.branch_id); const msgs = DB.all("Notifications").filter((n) => n.recipient_id === op || units.includes(n.recipient_id)).slice(-12).reverse();
     const lic = E.licenceOf(op) || {};
     return `${UI.whoBar("opadmin")}<h1>${esc(E.opName(op))} · operator administrator</h1>
       <div class="grid g4">${kpi("Licence", esc(lic.licence_status || "—"), "From MACRA's licensing system snapshot", lic.licence_status === "Active" ? "ok" : "bad")}${kpi("Fees outstanding", U.mwk(E.feeRows().filter((f) => f.operator_id === op).reduce((s, f) => s + f.outstanding_mwk, 0)))}${kpi("Open traces", traces.filter((t) => /Open/.test(t.status)).length)}${kpi("Open complaints", comps.length)}</div>
