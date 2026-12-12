@@ -8,7 +8,7 @@ const UI = (() => {
     ["authorise", "Operator authorisation"], ["tariffs", "Tariff submission and analysis"], ["capture", "Service delivery (field app)"],
     ["movement", "Parcel movement and integration"], ["customer", "Customer experience"], ["command", "Performance monitoring"], ["intel", "Regulatory intelligence"],
   ];
-  const UTIL = [["", "Overview"], ["demo", "Grand Final scenario"], ["officer", "Officer mobile app"], ["operator", "Operator admin"], ["messages", "Message gateways"], ["settings", "Rules and settings"], ["api", "API, schema and kit"], ["security", "Security plan"], ["trace", "Requirements matrix"], ["guide", "Guides and help"]];
+  const UTIL = [["", "Overview"], ["m", "Mobile apps"], ["demo", "Grand Final scenario"], ["officer", "Officer mobile app"], ["operator", "Operator admin"], ["messages", "Message gateways"], ["settings", "Rules and settings"], ["api", "API, schema and kit"], ["security", "Security plan"], ["trace", "Requirements matrix"], ["guide", "Guides and help"]];
   const route = () => (location.hash.replace(/^#\/?/, "") || "").split("/");
 
   function shell() {

@@ -1,0 +1,46 @@
+name: Build DPCRIS Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["dpcris/**", "android-dpcris/**", ".github/workflows/android-dpcris-apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Bundle the MACRA prototype into the APK assets
+        run: |
+          mkdir -p android-dpcris/app/src/main/assets/www
+          cp -r dpcris/index.html dpcris/manifest.webmanifest dpcris/css dpcris/js dpcris/data dpcris/vendor android-dpcris/app/src/main/assets/www/
+          rm -f android-dpcris/app/src/main/assets/www/data/*.xlsx
+      - name: Build debug APK
+        working-directory: android-dpcris
+        run: gradle assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp android-dpcris/app/build/outputs/apk/debug/app-debug.apk DPCRIS-prototype.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DPCRIS-prototype-apk
+          path: DPCRIS-prototype.apk
+      - name: Publish to the "dpcris-apk-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete dpcris-apk-latest --yes --cleanup-tag || true
+          gh release create dpcris-apk-latest DPCRIS-prototype.apk \
+            --title "DPCRIS Android app (prototype, latest build)" \
+            --notes "Debug-signed Android build of the DPCRIS prototype (Malawi Postal Services response to MACRA Track 1), built from commit ${GITHUB_SHA}. Runs offline on MACRA's synthetic dummy dataset. Install by allowing apps from unknown sources." \
+            --prerelease

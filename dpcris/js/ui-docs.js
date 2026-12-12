@@ -216,5 +216,16 @@
       <div class="card"><h2>${esc(g[0])}</h2>${g[1].map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join("")}</div>
       <p class="xs mut">Prototype by Malawi Postal Services in response to MACRA's 2026 Digital Innovation Challenge, Track 1. Earlier version: <a href="v1/">/dpcris/v1/</a>.</p>`;
   };
+  // ---------- Mobile launcher (start screen of the Android app) ----------
+  PAGES.m = () => `<h1>DPCRIS mobile apps</h1><p class="mut sm">One install, four role apps. Each person signs in with their own account. Data is MACRA's synthetic dummy dataset.</p>
+    <div class="launch">
+      <a href="#/capture"><span>📦</span><b>Agent field app</b><small>Register parcels offline, QR labels, scan, hand over, sync</small></a>
+      <a href="#/customer"><span>📱</span><b>Customer app</b><small>Track parcels, alerts, chatbot, complaints, consent</small></a>
+      <a href="#/officer"><span>🛡</span><b>MACRA officer app</b><small>Alerts: acknowledge, assign, escalate; KPIs</small></a>
+      <a href="#/operator"><span>🏢</span><b>Operator admin</b><small>Agents, API keys, trace replies, complaint responses</small></a>
+      <a href="#/demo"><span>🏁</span><b>Grand Final scenario</b><small>MACRA's 14 demo steps with live checks</small></a>
+      <a href="#/"><span>🖥</span><b>Full MACRA system</b><small>All 7 workflow stages (best on a tablet or PC)</small></a>
+    </div>
+    <p class="xs mut" style="margin-top:12px">${window.DPCApp ? "Android app: exports are saved to Downloads; PDF uses the Android print service." : "Also available as an Android app (APK)."} Data stays on this device.</p>`;
   window.DOCS = { GF, R, GAPS };
 })();

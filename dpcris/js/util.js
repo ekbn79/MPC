@@ -91,6 +91,8 @@ const U = (() => {
     return nonEmpty.map((r) => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
   }
   function download(name, text, type = "text/plain") {
+    // Inside the Android app, files are saved to Downloads through the native bridge.
+    if (window.DPCApp && DPCApp.save) { const r = DPCApp.save(name, String(text), type); if (typeof UI !== "undefined") UI.toast(r); return; }
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type }));
     a.download = name; document.body.appendChild(a); a.click(); a.remove();

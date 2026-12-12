@@ -55,3 +55,5 @@ body.wall{background:#06182a;color:#e6eef6}body.wall .card,body.wall .kpi,body.w
 @media print{header.top,nav,.noprint,.toast{display:none!important}main{max-width:none;padding:0}.card{break-inside:avoid}}
 @media(max-width:600px){.phone{border:0;border-radius:0;width:100%;min-height:auto;box-shadow:none}.phone .body{max-height:none}main{padding:8px}}
 .ask{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:50}.ask .card{width:min(440px,92vw)}
+@media(max-width:600px){nav.flow,nav.util{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}header.top .tb{flex-wrap:wrap;gap:6px}.brand small{display:none}}
+.launch{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.launch a{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;color:inherit}.launch a b{display:block;font-size:16px;margin:6px 0 2px}.launch a span{font-size:28px}.launch a small{color:var(--mut)}

@@ -1,6 +1,7 @@
 /* DPCRIS prototype · start-up: run the engine, render, keep the clock and live screens fresh. */
 "use strict";
 (() => {
+  if (window.DPCApp) { document.body.classList.add("native"); window.print = () => DPCApp.print(document.title); }
   try { E.scan(); } catch (e) { console.error("scan", e); }
   UI.render();
   let busy = false;
