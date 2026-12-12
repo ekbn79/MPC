@@ -42,5 +42,5 @@ jobs:
           gh release delete dpcris-apk-latest --yes --cleanup-tag || true
           gh release create dpcris-apk-latest DPCRIS-prototype.apk \
             --title "DPCRIS Android app (prototype, latest build)" \
-            --notes "Debug-signed Android build of the DPCRIS prototype (Malawi Postal Services response to MACRA Track 1), built from commit ${GITHUB_SHA}. Runs offline on MACRA's synthetic dummy dataset. Install by allowing apps from unknown sources." \
+            --notes "Debug-signed Android build of the DPCRIS prototype for MACRA's 2026 Digital Innovation Challenge, Track 1, built from commit ${GITHUB_SHA}. Runs offline on MACRA's synthetic dummy dataset. Install by allowing apps from unknown sources." \
             --prerelease

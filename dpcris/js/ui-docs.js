@@ -120,7 +120,7 @@
     ["P4-06", "Identity check", "customer", "Met", "One-time code; wrong code shows nothing; no account enumeration."],
     ["P4-07", "AI chatbot", "customer/chat", "Met", "Rule-based assistant in English and Chichewa, answers from the record."],
     ["P4-08", "Chatbot safety", "customer/chat", "Met", "Refuses other people's parcels and injection attempts; says when it does not know."],
-    ["P4-09", "Android and iOS apps", "customer", "Gap", "Installable web app only; native Android and iOS builds not made yet."],
+    ["P4-09", "Android and iOS apps", "customer", "Partly", "Android app provided (APK wrapping the same code) and installable web app; native Android and iOS builds not made yet."],
     ["P4-10", "Weak connections", "customer", "Met", "Offline mode shows the last cached status."],
     ["P4-11", "Consent management", "customer/consent", "Met", "Withdraw and restore consent in the app."],
     ["P4-12", "Minimum data", "customer", "Met", "Other party's phone and email masked."],
@@ -156,13 +156,12 @@
     ["X-10", "Recovery and handover", "settings", "Partly", "Backup and restore of the full state; handover pack still to prepare."],
   ];
   const GAPS = [
-    ["Native apps", "P4-09 and P5-08 ask for Android and iOS apps. This prototype is an installable web app. An Android wrapper (as for the MPS Wallet) is quick; iOS needs a Mac build and an Apple developer account."],
+    ["Native apps", "P4-09 and P5-08 ask for Android and iOS apps. This prototype is an installable web app. An Android app is provided as an APK wrapper of the same code; a native build and iOS (which needs a Mac build and an Apple developer account) are still to do."],
     ["Server back end", "The store runs in the browser. A hosted API, database, TLS and encryption at rest are needed for P2-02, P2-12, P2-16 and X-03, plus a real 10,000-record server load test."],
     ["Live multi-device sync", "Live updates work between tabs of one browser. Across phones and PCs they need the server back end."],
     ["Documents", "The full System Security Plan (X-01), architecture document, DPIA and handover pack (X-07, X-10) still have to be written."],
     ["Data fields not in the dataset", "Operator ownership and fleet, from the Track 1 workflow operator profile, are not in MACRA's dummy data. They show as \"not in dataset\"."],
     ["Submission format", "Proposals go by email to ict4development@macra.mw by 10 January 2027, 10:00. The ToR scores Functionality 25, Innovation 20, Technical 15, Compliance logic 15, Security 15, Presentation 10."],
-    ["Eligibility", "Teams have at most 5 individuals who are Malawian citizens or residents aged 18 or over. Judges, MACRA staff and their families cannot enter. The panel includes a postal corporation representative, so Malawi Postal Services staff entering may raise a conflict of interest."],
     ["Intellectual property", "IP in the winning system passes to MACRA."],
   ];
   PAGES.trace = () => {
@@ -214,7 +213,7 @@
     const g = G[k] || G.quick;
     return `<h1>Guides and help</h1><div class="row noprint">${Object.entries(G).map(([id, x]) => `<a class="btn s ${id === k ? "p" : ""}" href="#/guide/${id}">${esc(x[0])}</a>`).join("")}<span class="sp"></span><button class="btn s" onclick="print()">Print</button></div>
       <div class="card"><h2>${esc(g[0])}</h2>${g[1].map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join("")}</div>
-      <p class="xs mut">Prototype by Malawi Postal Services in response to MACRA's 2026 Digital Innovation Challenge, Track 1. Earlier version: <a href="v1/">/dpcris/v1/</a>.</p>`;
+      <p class="xs mut">Prototype for MACRA's 2026 Digital Innovation Challenge, Track 1 (Digital Postal and Courier Regulatory Information System).</p>`;
   };
   // ---------- Mobile launcher (start screen of the Android app) ----------
   PAGES.m = () => `<h1>DPCRIS mobile apps</h1><p class="mut sm">One install, four role apps. Each person signs in with their own account. Data is MACRA's synthetic dummy dataset.</p>

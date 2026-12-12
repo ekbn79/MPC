@@ -29,7 +29,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * DPCRIS prototype (Malawi Postal Services response to MACRA Track 1).
+ * DPCRIS prototype for MACRA's 2026 Digital Innovation Challenge, Track 1.
  * The web prototype is bundled in assets/www and served from https://appassets.androidplatform.net,
  * a secure origin, so WebCrypto, storage and the camera work offline. No network access is needed.
  */

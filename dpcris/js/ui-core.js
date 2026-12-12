@@ -13,7 +13,7 @@ const UI = (() => {
 
   function shell() {
     const r = route()[0];
-    return `<header class="top"><div class="tb"><div class="brand">DPCRIS · Digital Postal and Courier Regulatory Information System<small>Malawi Postal Services response to MACRA Track 1 · runs on MACRA's dummy dataset (synthetic)</small></div>
+    return `<header class="top"><div class="tb"><div class="brand">DPCRIS · Digital Postal and Courier Regulatory Information System<small>Prototype for MACRA's 2026 Digital Innovation Challenge, Track 1 · runs on MACRA's dummy dataset (synthetic)</small></div>
       <div class="clock" title="Simulated clock. Starts at the dataset's 'as of' time and runs in real time."><span>Time</span> <b id="clk">${U.cat(DB.now())}</b>
       <button data-act="clock" data-h="1" title="Move the clock forward one hour">+1h</button><button data-act="clock" data-h="3">+3h</button><button data-act="clock" data-h="24">+1 day</button><button data-act="clock" data-h="0" title="Back to 17 Nov 2026 10:00 CAT">Reset time</button></div></div>
       <nav class="flow">${FLOW.map(([k, t], i) => `<a href="#/${k}" class="${r === k ? "on" : ""}"><span class="n">${i + 1}</span>${t}</a>`).join("")}</nav></header>

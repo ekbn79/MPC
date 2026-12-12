@@ -3,7 +3,7 @@ android {
     namespace "mw.macra.dpcris"
     compileSdk 34
     defaultConfig {
-        applicationId "mw.post.dpcris.prototype"
+        applicationId "mw.dpcris.prototype"
         minSdk 24
         targetSdk 34
         versionCode 2
