@@ -558,6 +558,61 @@ render = function () { geoBaseRender(); const sc = $("#screen"); GEO.groupSelect
 const geoBaseSheet = sheet;
 sheet = function (html) { geoBaseSheet(html); GEO.groupSelects($("#sheetBody")); };
 
+// MPS Wallet addition (14 Dec 2026): AI language detector by region and district. Adds a Home banner and a
+// "Languages" screen; the existing screens are wrapped, not replaced.
+(function () {
+  const st = document.createElement("style");
+  st.textContent = `.lbar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line)}.lbar span{display:block;height:100%}
+.llegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0;font-size:12.5px;color:var(--muted)}.llegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.lcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}.lcard h3{margin:0 0 8px;font-size:15px}
+.lcard textarea{width:100%;min-height:76px;box-sizing:border-box;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:10px;font:inherit}
+.lprob{display:grid;grid-template-columns:96px 1fr 40px;gap:5px 8px;align-items:center;font-size:12.5px;margin-top:8px}.lprob .pb{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.lprob .pb span{display:block;height:100%}
+.lrow{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:center;font-size:12.5px;margin:6px 0}`;
+  document.head.appendChild(st);
+})();
+
+const langMyArea = () => { const g = S.geo || {}; if (g.district || g.region) return { region: g.region || "", district: g.district || "" }; const d = S.p && S.p.district; return d && LANG_MIX[d] ? { region: GEO.regionOf(d), district: d } : {}; };
+function langAppResult(text) {
+  const f = langMyArea(); const r = LANGDET.detect(text, f); if (!r) return `<p class="small muted">Type a message or pick a sample.</p>`;
+  const L = (k) => LANGS[k].name; const cur = typeof I18N !== "undefined" ? I18N.lang : "en";
+  return `<p style="margin:8px 0 0"><b>${L(r.top.code)}</b> · ${Math.round(r.top.p * 100)}% · <span class="muted small">${r.conf} confidence</span></p>
+  <p class="small muted" style="margin:4px 0">Suggested interface: ${r.suggest.ui === "ny" ? "Chichewa" : "English"} (${r.suggest.note})</p>
+  ${r.suggest.ui !== cur ? `<button class="btn sm ghost" data-langui="${r.suggest.ui}">Switch to ${r.suggest.ui === "ny" ? "Chichewa" : "English"}</button>` : ""}
+  <div class="lprob">${r.ranked.slice(0, 4).map((x) => `<span>${L(x.code)}</span><span class="pb"><span style="width:${Math.max(1, Math.round(x.p * 100))}%;background:${LANG_COLORS[x.code]}"></span></span><span>${Math.round(x.p * 100)}%</span>`).join("")}</div>`;
+}
+V.languages = () => {
+  const f = langMyArea(); const m = LANGMAP.mix(f); const reg = f.region ? LANGMAP.mix({ region: f.region }) : null;
+  const rows = f.region ? REGIONS[f.region] : Object.keys(REGIONS);
+  return `<button class="chip" data-tab="home">← Home</button>
+  <h1 style="margin-top:12px">Languages</h1>
+  <p class="small muted" style="margin-top:-6px">AI language detector for your region and district. The app can answer in the language people around you speak.</p>
+  ${GEO.bar("geoLangApp", f, "app")}
+  <div class="lcard"><h3>🗣️ ${esc(GEO.label(f))}</h3>${LANGMAP.bar(m.rows)}${LANGMAP.legend(m.rows, 5)}
+    <p class="small muted" style="margin:0">Most spoken: <b>${LANGS[m.top].name}</b> (${m.rows[0][1]}%). Interface: ${LANGMAP.suggest(m.top).ui === "ny" ? "Chichewa" : "English"}${LANGS[m.top].ui ? "" : ` · ${LANGS[m.top].name} planned`}.</p></div>
+  ${reg && f.district ? `<div class="lcard"><h3>${esc(f.region)} Region</h3>${LANGMAP.bar(reg.rows)}${LANGMAP.legend(reg.rows, 4)}</div>` : ""}
+  <div class="lcard"><h3>🤖 Detect a message's language</h3>
+    <textarea id="langAppT" placeholder="Type in any Malawian language or English">${esc(S.langT || "")}</textarea>
+    <div class="chips" style="margin:8px 0 0">${Object.keys(LANGDET.SAMPLES).map((k) => `<button class="chip" data-langsample="${k}">${LANGS[k].name}</button>`).join("")}</div>
+    <div id="langAppOut">${langAppResult(S.langT || "")}</div></div>
+  <div class="lcard"><h3>${f.region ? "Districts in the " + esc(f.region) + " Region" : "By region"}</h3>
+    ${rows.map((x) => { const mm = LANGMAP.mix(f.region ? { district: x } : { region: x }); return `<div class="lrow"><span>${esc(f.region ? x : x + " Region")}<br><small class="muted">${LANGS[mm.top].name}</small></span>${LANGMAP.bar(mm.rows)}</div>`; }).join("")}
+    <p class="small muted" style="margin:8px 0 0">Indicative estimates for the prototype; a live system uses the NSO census tables.</p></div>`;
+};
+const langBaseHome = V.home;
+V.home = () => langBaseHome().replace('<button class="insbanner" data-tab="insights">', `<button class="insbanner" data-tab="languages"><span>🗣️</span><div><b>Languages</b><small>AI language detector for your district</small></div><span class="muted">›</span></button>
+  <button class="insbanner" data-tab="insights">`);
+const langBaseRender = render;
+render = function () {
+  langBaseRender();
+  if (!S.p || S.tab !== "languages") return;
+  const sc = $("#screen");
+  GEO.wire(sc, "geoLangApp", () => langMyArea(), (g) => { S.geo = g; save(); }, render);
+  const ta = sc.querySelector("#langAppT"), out = sc.querySelector("#langAppOut");
+  if (ta) ta.addEventListener("input", () => { S.langT = ta.value; out.innerHTML = langAppResult(S.langT); });
+  sc.querySelectorAll("[data-langsample]").forEach((b) => b.addEventListener("click", () => { S.langT = LANGDET.SAMPLES[b.dataset.langsample]; ta.value = S.langT; out.innerHTML = langAppResult(S.langT); }));
+  if (out) out.addEventListener("click", (e) => { const u = e.target.closest("[data-langui]"); if (u && typeof I18N !== "undefined") { I18N.set(u.dataset.langui); out.innerHTML = langAppResult(S.langT || ""); } });
+};
+
 render();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 }
